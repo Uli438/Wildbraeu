@@ -1,10 +1,13 @@
 -- =====================================================================
--- QM-App Brauerei · Datenmodell (Schema "qm")
+-- QM-App Brauerei · Datenmodell (Schema "qm") · Version 2
 -- Einmal komplett im Supabase SQL-Editor ausführen.
 -- Danach: Settings → API → "Exposed schemas" → qm hinzufügen.
+-- Kann gefahrlos erneut ausgeführt werden (auch über Version 1).
 -- =====================================================================
 
 create schema if not exists qm;
+create schema if not exists extensions;
+create extension if not exists pgcrypto with schema extensions;
 grant usage on schema qm to anon, authenticated, service_role;
 
 -- ---------------------------------------------------------------------
@@ -20,9 +23,8 @@ create table if not exists qm.bereiche (
 );
 
 -- Wer darf die App benutzen und mit welcher Rolle.
--- Ein Nutzer legt seinen Eintrag beim ersten Login selbst an (Rolle "wartend"),
--- der Admin schaltet ihn frei. So bleiben Nutzer anderer Apps im selben
--- Supabase-Projekt außen vor.
+-- Mitarbeiter legt der Admin in der App an (Kürzel + PIN). Nur wer hier
+-- eingetragen ist, sieht Daten – Nutzer anderer Apps im selben Projekt nicht.
 create table if not exists qm.mitglieder (
   user_id    uuid primary key references auth.users(id) on delete cascade,
   name       text not null,
@@ -33,6 +35,7 @@ create table if not exists qm.mitglieder (
   aktiv      boolean not null default true,
   created_at timestamptz not null default now()
 );
+create unique index if not exists mitglieder_kuerzel on qm.mitglieder (lower(kuerzel));
 
 -- Prüfstationen = Orte/Anlagen mit QR-Code (z. B. "Flaschenwaschmaschine", "Osmose")
 create table if not exists qm.stationen (
@@ -71,6 +74,13 @@ create table if not exists qm.checkpunkte (
   foto_pflicht  boolean not null default false,
   sort          int not null default 0,
   aktiv         boolean not null default true,
+  -- Zeitplan
+  wochentage    int[],            -- 1 = Mo … 7 = So; täglich: nur an diesen Tagen, wöchentlich: Stichtag
+  zeiten        text[],           -- Uhrzeiten 'HH:MM' für mehrmals täglich
+  faellig_bis   text,             -- 'HH:MM' Frist am Fälligkeitstag
+  toleranz_min  int not null default 60,   -- Minuten nach einer Uhrzeit, bis es überfällig ist
+  monatsregel   text,             -- 'tag:15' oder 'erster:1' (erster Montag)
+  nur_produktion boolean not null default false,
   version       int not null default 1,
   geaendert_at  timestamptz not null default now(),
   geaendert_von uuid default auth.uid()
@@ -94,6 +104,12 @@ create table if not exists qm.eintraege (
   erfasst_at    timestamptz not null default now()  -- Zeitpunkt des Eingangs in der Datenbank
 );
 alter table qm.eintraege add column if not exists erfasst_lokal timestamptz;
+alter table qm.checkpunkte add column if not exists wochentage int[];
+alter table qm.checkpunkte add column if not exists zeiten text[];
+alter table qm.checkpunkte add column if not exists faellig_bis text;
+alter table qm.checkpunkte add column if not exists toleranz_min int not null default 60;
+alter table qm.checkpunkte add column if not exists monatsregel text;
+alter table qm.checkpunkte add column if not exists nur_produktion boolean not null default false;
 create index if not exists eintraege_cp_zeit on qm.eintraege (checkpunkt_id, erfasst_at desc);
 create index if not exists eintraege_zeit on qm.eintraege (erfasst_at desc);
 create index if not exists eintraege_lokal on qm.eintraege (erfasst_lokal desc);
@@ -114,6 +130,15 @@ create table if not exists qm.abweichungen (
   erledigt_at   timestamptz
 );
 create index if not exists abweichungen_status on qm.abweichungen (status, gemeldet_at desc);
+
+-- An welchen Tagen in welchem Bereich produziert wird (für "nur an Produktionstagen")
+create table if not exists qm.produktionstage (
+  bereich_id  uuid not null references qm.bereiche(id),
+  datum       date not null,
+  gesetzt_von uuid default auth.uid() references auth.users(id),
+  gesetzt_at  timestamptz not null default now(),
+  primary key (bereich_id, datum)
+);
 
 -- Letzter Eintrag je Prüfpunkt (für "fällig / erledigt")
 drop view if exists qm.letzte_eintraege;
@@ -187,6 +212,9 @@ begin
   elsif c.typ = 'ok' then
     if new.ok is null then raise exception 'Bitte i. O. oder n. i. O. wählen'; end if;
     new.status := case when new.ok then 'ok' else 'alarm' end;
+  elsif c.typ = 'auswahl' then
+    -- Auswahl-Optionen, die mit "!" beginnen, gelten als n. i. O.
+    new.status := case when ('!' || coalesce(new.wert_text,'')) = any(coalesce(c.optionen, '{}')) then 'alarm' else 'ok' end;
   else
     new.status := 'ok';
   end if;
@@ -243,6 +271,7 @@ create trigger abweichung_abschluss before update on qm.abweichungen
 grant select, insert, update on qm.bereiche, qm.mitglieder, qm.stationen,
   qm.checkpunkte, qm.abweichungen to authenticated;
 grant select, insert on qm.eintraege to authenticated;
+grant select, insert, delete on qm.produktionstage to authenticated;
 grant select on qm.letzte_eintraege to authenticated;
 grant execute on all functions in schema qm to authenticated;
 
@@ -252,6 +281,7 @@ alter table qm.stationen    enable row level security;
 alter table qm.checkpunkte  enable row level security;
 alter table qm.eintraege    enable row level security;
 alter table qm.abweichungen enable row level security;
+alter table qm.produktionstage enable row level security;
 
 -- Mitglieder
 drop policy if exists m_lesen on qm.mitglieder;
@@ -259,7 +289,7 @@ create policy m_lesen on qm.mitglieder for select to authenticated
   using (user_id = auth.uid() or qm.hat_rolle('mitarbeiter'));
 drop policy if exists m_beitreten on qm.mitglieder;
 create policy m_beitreten on qm.mitglieder for insert to authenticated
-  with check (user_id = auth.uid() and rolle = 'wartend');
+  with check (qm.hat_rolle('admin') or (user_id = auth.uid() and rolle = 'wartend'));
 drop policy if exists m_admin on qm.mitglieder;
 create policy m_admin on qm.mitglieder for update to authenticated
   using (qm.hat_rolle('admin')) with check (qm.hat_rolle('admin'));
@@ -283,6 +313,14 @@ create policy e_lesen on qm.eintraege for select to authenticated
 drop policy if exists e_anlegen on qm.eintraege;
 create policy e_anlegen on qm.eintraege for insert to authenticated
   with check (qm.hat_rolle('mitarbeiter'));
+
+-- Produktionstage: alle setzen, Chef/Admin nimmt zurück
+drop policy if exists p_lesen on qm.produktionstage;
+create policy p_lesen on qm.produktionstage for select to authenticated using (qm.hat_rolle('mitarbeiter'));
+drop policy if exists p_setzen on qm.produktionstage;
+create policy p_setzen on qm.produktionstage for insert to authenticated with check (qm.hat_rolle('mitarbeiter'));
+drop policy if exists p_loeschen on qm.produktionstage;
+create policy p_loeschen on qm.produktionstage for delete to authenticated using (qm.hat_rolle('chef'));
 
 -- Abweichungen: alle melden, Chef/Admin schließen ab
 drop policy if exists a_lesen on qm.abweichungen;
@@ -311,6 +349,21 @@ create policy "qm fotos hochladen" on storage.objects for insert to authenticate
   with check (bucket_id = 'qm-fotos' and qm.hat_rolle('mitarbeiter'));
 
 -- ---------------------------------------------------------------------
+-- PIN eines Mitarbeiters neu setzen (nur Admin, nur QM-Mitglieder)
+-- ---------------------------------------------------------------------
+create or replace function qm.pin_setzen(ziel uuid, pin text) returns void
+language plpgsql security definer set search_path = qm, extensions, public as $$
+begin
+  if not qm.hat_rolle('admin') then raise exception 'Nur der Admin darf PINs setzen'; end if;
+  if pin !~ '^[0-9]{6,12}$' then raise exception 'Die PIN muss aus 6 bis 12 Ziffern bestehen'; end if;
+  if not exists (select 1 from qm.mitglieder where user_id = ziel) then raise exception 'Unbekannter Mitarbeiter'; end if;
+  update auth.users set encrypted_password = extensions.crypt(pin, extensions.gen_salt('bf')), updated_at = now()
+  where id = ziel;
+end $$;
+revoke all on function qm.pin_setzen(uuid, text) from public;
+grant execute on function qm.pin_setzen(uuid, text) to authenticated;
+
+-- ---------------------------------------------------------------------
 -- Startdaten: Bereiche (können in der App geändert werden)
 -- ---------------------------------------------------------------------
 
@@ -320,7 +373,7 @@ select * from (values ('Rohstoffe',10),('Wasser',20),('Sudhaus',30),('Gärkeller
 where not exists (select 1 from qm.bereiche);
 
 -- ---------------------------------------------------------------------
--- Ersten Admin festlegen (nach deinem ersten Login in der App ausführen):
---   update qm.mitglieder set rolle = 'admin'
---   where user_id = (select id from auth.users where email = 'deine@mail.de');
+-- Ersten Admin festlegen: In der App "Erstes Konto anlegen" mit deinem
+-- Kürzel und einer PIN, danach hier ausführen (Kürzel anpassen):
+--   update qm.mitglieder set rolle = 'admin' where lower(kuerzel) = 'ul';
 -- ---------------------------------------------------------------------
