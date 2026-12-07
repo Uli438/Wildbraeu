@@ -1,0 +1,12 @@
+{
+  "name": "QM Brauerei",
+  "short_name": "QM",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#eceeef",
+  "theme_color": "#3a2315",
+  "icons": [
+    { "src": "logo.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

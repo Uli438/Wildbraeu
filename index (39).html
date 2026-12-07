@@ -1,0 +1,990 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#3a2315">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>QM Brauerei</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+/* ---------- Grundlayout ---------- */
+:root{--bg:#eceeef;--card:#fff;--ink:#1a1c1e;--mut:#5b6266;--line:#d5d9dc;--brown:#3a2315;--brown2:#5a3a24;
+--ok:#1d8048;--okbg:#e6f4ec;--warn:#a86a00;--warnbg:#fdf3dc;--bad:#c8202a;--badbg:#fbe9ea;--yel:#f2c230;--red:#d22a30}
+@media (prefers-color-scheme:dark){:root{--bg:#121416;--card:#1c1f22;--ink:#e9ebec;--mut:#9aa2a8;--line:#2e3337;
+--ok:#3ecf7d;--okbg:#14301f;--warn:#f0b84a;--warnbg:#3a2c10;--bad:#ff5d62;--badbg:#3a1719}}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;line-height:1.05;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid #4a90d9;outline-offset:2px}
+.wrap{max-width:640px;margin:0 auto;padding:0 14px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* Kopf */
+.top{background:var(--brown);color:#f4ece4;padding:calc(10px + env(safe-area-inset-top)) 0 10px;position:sticky;top:0;z-index:5}
+.top .wrap{display:flex;align-items:center;gap:10px}
+.top img{height:34px;width:auto;border-radius:6px;background:#fff1}
+.top h1{font-size:24px;flex:1}
+.top .who{font-size:13px;color:#cdb9a8;text-align:right}
+
+/* Navigation unten */
+.nav{position:fixed;inset:auto 0 0 0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom);z-index:6}
+.nav button{flex:1;max-width:140px;background:none;border:0;padding:10px 4px 12px;min-height:60px;font-size:13px;font-weight:600;color:var(--mut);display:flex;flex-direction:column;align-items:center;gap:3px}
+.nav button svg{width:24px;height:24px}
+.nav[hidden]{display:none}
+.nav button[aria-current=true]{color:var(--brown2)}
+@media (prefers-color-scheme:dark){.nav button[aria-current=true]{color:var(--yel)}}
+
+/* Bausteine */
+main{padding:16px 0 30px}
+.h{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;margin:4px 0 14px}
+.h h2{font-size:30px}.sub{color:var(--mut);font-size:14px}
+.back{background:none;border:0;color:var(--mut);padding:6px 0;min-height:44px;font-weight:600}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.grow{flex:1}
+.btn{min-height:48px;border-radius:10px;border:0;background:var(--brown);color:#fff;font-weight:600;padding:0 18px}
+.btn.ghost{background:none;border:1.5px solid var(--line);color:var(--ink)}
+.btn.okb{background:var(--ok);color:#fff}.btn.badb{background:var(--bad);color:#fff}
+.btn.big{width:100%;min-height:64px;font-size:19px;display:flex;align-items:center;justify-content:center;gap:10px}
+.btn.big svg{width:28px;height:28px;flex:none}
+.btn.sm{min-height:40px;padding:0 12px;font-size:14px}
+.btn:disabled{opacity:.5}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:12px}
+.chip{flex:none;border:1.5px solid var(--line);background:var(--card);border-radius:20px;padding:6px 14px;min-height:40px;font-weight:600;font-size:14px}
+.chip[aria-pressed=true]{background:var(--brown);border-color:var(--brown);color:#fff}
+.grp{font-size:14px;font-weight:600;color:var(--mut);margin:20px 2px 8px}
+.dot{width:14px;height:14px;border-radius:50%;flex:none;background:var(--ok)}
+.dot.warn{background:var(--yel)}.dot.alarm{background:var(--bad)}.dot.grau{background:var(--line)}
+.st{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;text-align:left}
+.st h3{font-size:21px}.cnt{font-family:"Barlow Condensed",Barlow,system-ui,sans-serif;font-size:22px;font-weight:700;white-space:nowrap}
+.bar{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin-top:6px}.bar i{display:block;height:100%;background:var(--ok)}
+.tag{display:inline-block;font-size:12px;font-weight:600;border-radius:20px;padding:1px 9px;background:var(--line);color:var(--ink)}
+.tag.T{background:var(--red);color:#fff}.tag.W{background:var(--yel);color:#3a2a00}.tag.ok{background:var(--okbg);color:var(--ok)}
+.tag.warn{background:var(--warnbg);color:var(--warn)}.tag.alarm{background:var(--badbg);color:var(--bad)}
+.empty{color:var(--mut);text-align:center;padding:24px 10px}
+.toast{position:fixed;left:50%;bottom:calc(86px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;z-index:30;max-width:90vw;font-weight:500}
+.demo{background:var(--yel);color:#3a2a00;font-size:13px;font-weight:600;text-align:center;padding:4px}
+.upd{background:#1f5fae;color:#fff;display:flex;justify-content:center;align-items:center;gap:12px;padding:8px 12px;font-weight:600;flex-wrap:wrap}
+.upd[hidden],.netz[hidden]{display:none}
+.upd button{background:#fff;color:#1f5fae;border:0;border-radius:8px;min-height:38px;padding:0 14px;font-weight:700}
+.netz{display:block;width:100%;border:0;background:var(--warnbg);color:var(--warn);font-weight:600;font-size:14px;padding:8px 14px;text-align:center;position:sticky;top:calc(54px + env(safe-area-inset-top));z-index:4}
+.netz.off{background:#4b5157;color:#fff}.netz.fehl{background:var(--badbg);color:var(--bad)}
+</style>
+</head>
+<body>
+<div id="update" class="upd" hidden><span>Neue Version der App verfügbar</span><button id="updBtn">Jetzt aktualisieren</button></div>
+<div id="demoBar" class="demo" hidden>Demo-Modus · Daten nur in diesem Browser</div>
+<header class="top"><div class="wrap">
+  <img id="logo" alt="" src="logo.png" onerror="this.remove()">
+  <h1 id="title">QM Brauerei</h1>
+  <div class="who" id="who"></div>
+</div></header>
+<button id="netz" class="netz" hidden></button>
+
+<style>
+/* Prüfpunkt-Karten */
+.cp{background:var(--card);border:1px solid var(--line);border-left:6px solid var(--line);border-radius:12px;padding:12px;margin-bottom:8px}
+.cp.ok{border-left-color:var(--ok)}.cp.warn{border-left-color:var(--yel);background:var(--warnbg)}.cp.alarm{border-left-color:var(--bad);background:var(--badbg)}
+.cp-h{display:flex;gap:10px;align-items:flex-start;justify-content:space-between}
+.cp-n{font-weight:600;font-size:17px}
+.cp-s{font-size:13px;color:var(--mut)}
+.i{flex:none;width:36px;height:36px;border-radius:50%;border:1.5px solid var(--line);background:var(--bg);font-weight:700;font-style:italic;font-family:Georgia,serif}
+.yn{flex:1;min-height:54px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);font-size:20px;font-weight:700}
+.yn.y:hover{border-color:var(--ok)}.yn.n:hover{border-color:var(--bad)}
+.inp{flex:1;min-height:52px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);padding:0 12px;font-size:20px}
+.mini{min-height:40px;border-radius:8px;border:1.5px solid var(--line);background:none;padding:0 10px;font-size:14px;font-weight:600}
+.mini.on{border-color:var(--ok);color:var(--ok)}
+.last{font-size:13px;color:var(--mut);margin-top:8px}
+.last b{font-weight:600}
+.thumb{width:72px;height:72px;object-fit:cover;border-radius:8px;display:block;margin-top:8px;background:var(--line)}
+</style>
+<main><div class="wrap" id="app"><p class="empty">Lädt …</p></div></main>
+
+<style>
+/* Formulare, Admin, Lage */
+.f{display:grid;gap:12px}
+.f label{display:grid;gap:4px;font-size:14px;font-weight:600}
+.f input,.f select,.f textarea{border:1.5px solid var(--line);background:var(--bg);border-radius:10px;padding:10px;font-size:16px;font-weight:400;min-height:46px;width:100%}
+.f .cb{display:flex;align-items:center;gap:10px;font-weight:500}.f .cb input{width:22px;height:22px;min-height:0}
+.f2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.f3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.hint{font-size:13px;color:var(--mut);font-weight:400}
+fieldset{border:1px solid var(--line);border-radius:12px;padding:10px 12px 12px;margin:0}
+legend{font-size:14px;font-weight:600;padding:0 4px}
+.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:14px}
+.li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:11px 0;border-top:1px solid var(--line)}
+.li:first-child{border-top:0}
+.li .n{font-weight:600}.li.off{opacity:.5}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:10px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
+.kpi b{display:block;font-family:"Barlow Condensed",Barlow,system-ui,sans-serif;font-size:clamp(28px,8vw,40px);line-height:1}
+.kpi span{font-size:13px;color:var(--mut)}.kpi.alarm b{color:var(--bad)}.kpi.warn b{color:var(--warn)}
+.amp{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:11px 0;border-top:1px solid var(--line);width:100%;background:none;border-left:0;border-right:0;border-bottom:0;text-align:left}
+.amp:first-child{border-top:0}
+.mg{border-top:1px solid var(--line);padding:12px 0}.mg:first-child{border-top:0}
+.feed{display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:8px;font-size:14px;padding:6px 0;border-top:1px solid var(--line)}
+.feed:first-child{border-top:0}
+.v{font-variant-numeric:tabular-nums;white-space:nowrap}
+</style>
+
+<nav class="nav" id="nav" hidden></nav>
+
+<style>
+/* Blatt von unten, Scanner, Druck */
+.sh{position:fixed;inset:0;background:#0008;z-index:20;display:flex;align-items:flex-end;justify-content:center}
+.sh[hidden]{display:none}
+.shb{background:var(--card);width:100%;max-width:640px;border-radius:18px 18px 0 0;padding:20px 18px calc(24px + env(safe-area-inset-bottom));max-height:90vh;overflow:auto;animation:up .18s ease-out}
+@keyframes up{from{transform:translateY(40px);opacity:0}}
+.shb h3{font-size:26px;margin-bottom:8px}.shb p{margin:0 0 10px}
+.sec{font-size:13px;font-weight:600;color:var(--mut);margin:14px 0 4px}
+.warnbox{background:var(--badbg);border-radius:10px;padding:10px 12px}
+.reffoto{width:100%;max-height:260px;object-fit:contain;border-radius:10px;background:var(--line)}
+#reader{width:100%;max-width:420px;margin:0 auto;border-radius:14px;overflow:hidden;background:#000;min-height:260px}
+.qrbox{display:grid;place-items:center;gap:6px;text-align:center}
+.qrbox svg{width:220px;height:220px;background:#fff;padding:6px;border-radius:8px}
+#print{display:none}
+@media print{
+  body{padding:0;background:#fff;color:#000}
+  body>*:not(#print){display:none!important}
+  #print{display:grid;grid-template-columns:repeat(2,1fr);gap:8mm;padding:8mm}
+  .lbl{border:1px dashed #999;padding:6mm;text-align:center;break-inside:avoid;font-family:Barlow,sans-serif}
+  .lbl svg{width:48mm;height:48mm}.lbl img{height:12mm}
+  .lbl b{display:block;font-size:16pt}.lbl small{font-size:10pt;color:#444}
+}
+</style>
+<div class="sh" id="sh" hidden><div class="shb" id="shb" role="dialog" aria-modal="true"></div></div>
+<div id="print"></div>
+
+<script>
+{
+/* =====================================================================
+   KONFIGURATION – hier Supabase eintragen. Leer = Demo-Modus.
+   ===================================================================== */
+const CFG = {
+  SUPABASE_URL: '',          // z. B. 'https://abcd1234.supabase.co'
+  SUPABASE_KEY: '',          // anon public key
+  BRAUEREI: 'QM Brauerei',   // Titel oben
+};
+/* Bei jeder neuen Version hochzählen und unten kurz beschreiben, was neu ist. */
+const APP_VERSION = '1.1.0';
+const NEU = {
+  '1.1.0': ['Funktioniert ohne Empfang: Einträge und Fotos werden gespeichert und automatisch nachgeschickt, sobald wieder Netz da ist.',
+            'Hinweis, wenn eine neue Version der App bereitsteht.',
+            'Daten von Kollegen werden alle zwei Minuten automatisch aktualisiert.'],
+};
+const LIB = {
+  supabase: 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js',
+  scanner:  'https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js',
+  qr:       'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js',
+};
+const DEMO = !CFG.SUPABASE_URL;
+
+/* ---------- Konstanten & Helfer ---------- */
+const RH = {T:'Täglich',W:'Wöchentlich',M:'Monatlich',Q:'Quartal',J:'Jährlich',E:'Bei Bedarf'};
+const TYP = {ok:'i. O. / n. i. O.',zahl:'Messwert',auswahl:'Auswahl',text:'Text',foto:'Foto',probe:'Probe'};
+const ROLLE = {wartend:'Wartet auf Freischaltung',mitarbeiter:'Mitarbeiter',chef:'Chef',admin:'Admin'};
+const RANG = {wartend:0,mitarbeiter:1,chef:2,admin:3};
+const $ = s => document.querySelector(s);
+const app = $('#app'), sh = $('#sh'), shb = $('#shb');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num = v => { if (v === '' || v == null) return null; const n = parseFloat(String(v).replace(',', '.')); return isNaN(n) ? null : n; };
+const fmt = n => n == null ? '' : String(n).replace('.', ',');
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : 'x' + Date.now() + Math.random().toString(16).slice(2));
+const zeit = iso => new Date(iso).toLocaleTimeString('de-DE', {hour:'2-digit', minute:'2-digit'});
+const datum = iso => { const d = new Date(iso), h = new Date(); return d.toDateString() === h.toDateString() ? 'heute ' + zeit(iso) : d.toLocaleDateString('de-DE', {day:'2-digit', month:'2-digit'}) + ' ' + zeit(iso); };
+const heute0 = () => { const d = new Date(); d.setHours(0,0,0,0); return d; };
+const kann = r => S.me && RANG[S.me.rolle] >= RANG[r];
+const zp = e => e.erfasst_lokal || e.erfasst_at;
+const SIM = {off:false}; try { SIM.off = sessionStorage.getItem('qm-sim-off') === '1'; } catch(e){}
+const online = () => navigator.onLine && !SIM.off;
+const netzFehler = () => new Error('NetworkError: keine Verbindung');
+const isNetErr = e => !online() || /failed to fetch|networkerror|network request failed|load failed|keine verbindung|fetch/i.test(e?.message || String(e || ''));
+const tippt = () => !sh.hidden || (document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName));
+const ls = {get(k){ try { return JSON.parse(localStorage.getItem(k)); } catch(e){ return null; } }, set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} }};
+const fotoPfad = (id, d) => `${d.getFullYear()}/${String(d.getMonth()+1).padStart(2,'0')}/${id}.jpg`;
+
+/* ---------- Ausgangskorb (IndexedDB): hält Einträge & Fotos, bis sie übertragen sind ---------- */
+const korb = (() => {
+  let dbp, mem = [], ok = 'indexedDB' in window, n = 0;
+  const open = () => dbp || (dbp = new Promise((res, rej) => { const q = indexedDB.open('qm-app', 1); q.onupgradeneeded = () => q.result.createObjectStore('ausgang', {keyPath:'key'}); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }));
+  const tx = async (mode, fn) => { const d = await open(); return new Promise((res, rej) => { const t = d.transaction('ausgang', mode), q = fn(t.objectStore('ausgang')); t.oncomplete = () => res(q.result); t.onerror = () => rej(t.error); }); };
+  const safe = async (f, g) => { if (ok){ try { return await f(); } catch(e){ ok = false; } } return g(); };
+  return {
+    key: () => String(Date.now()).padStart(15, '0') + '-' + String(++n).padStart(4, '0'),
+    all: () => safe(async () => (await tx('readonly', s => s.getAll())).sort((a, b) => a.key < b.key ? -1 : 1), () => [...mem]),
+    put: v => safe(() => tx('readwrite', s => s.put(v)), () => { mem = mem.filter(x => x.key !== v.key).concat(v); }),
+    del: k => safe(() => tx('readwrite', s => s.delete(k)), () => { mem = mem.filter(x => x.key !== k); }),
+  };
+})();
+function loadScript(src){ return new Promise((res, rej) => { if (document.querySelector(`script[src="${src}"]`)) return res(); const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('Bibliothek nicht geladen: ' + src)); document.head.appendChild(s); }); }
+function toast(t, ms = 2600){ document.querySelectorAll('.toast').forEach(x => x.remove()); const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), ms); }
+const ICON = {
+  heute:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/></svg>',
+  scan:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M8 12h8"/></svg>',
+  lage:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="6" r="2.5"/><circle cx="12" cy="12" r="2.5"/><circle cx="12" cy="18" r="2.5"/></svg>',
+  admin:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>',
+  ich:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>',
+};
+
+/* ---------- Fachlogik: Bewertung & Fälligkeit (wie im Datenbank-Trigger) ---------- */
+function bewerte(cp, e){
+  if (cp.typ === 'zahl'){
+    const v = e.wert_num; if (v == null) return null;
+    if ((cp.grenz_min != null && v < cp.grenz_min) || (cp.grenz_max != null && v > cp.grenz_max)) return 'alarm';
+    if ((cp.warn_min != null && v < cp.warn_min) || (cp.warn_max != null && v > cp.warn_max)) return 'warn';
+    return 'ok';
+  }
+  if (cp.typ === 'ok') return e.ok ? 'ok' : 'alarm';
+  return 'ok';
+}
+const spanne = (a, b, u) => a != null && b != null ? `${fmt(a)}–${fmt(b)} ${u||''}` : a != null ? `≥ ${fmt(a)} ${u||''}` : b != null ? `≤ ${fmt(b)} ${u||''}` : '';
+function sollText(cp){
+  if (cp.typ !== 'zahl') return '';
+  const p = [];
+  if (cp.soll != null) p.push(`Soll ${fmt(cp.soll)} ${cp.einheit||''}`);
+  const g = spanne(cp.grenz_min, cp.grenz_max, cp.einheit); if (g) p.push('Grenze ' + g);
+  return p.join(' · ').replace(/\s+/g, ' ').trim();
+}
+function periodStart(rh){
+  const d = heute0();
+  if (rh === 'W') d.setDate(d.getDate() - (d.getDay() + 6) % 7);
+  else if (rh === 'M') d.setDate(1);
+  else if (rh === 'Q'){ d.setDate(1); d.setMonth(Math.floor(d.getMonth() / 3) * 3); }
+  else if (rh === 'J') d.setMonth(0, 1);
+  else if (rh === 'E') return null;
+  return d;
+}
+const imZeitraum = cp => { const l = S.latest[cp.id], p = periodStart(cp.rhythmus); return !!(l && p && new Date(zp(l)) >= p); };
+const faellig = cp => cp.rhythmus !== 'E' && !imZeitraum(cp);
+const aktiv = a => a.filter(x => x.aktiv !== false);
+const cpsVon = sid => aktiv(S.checkpunkte).filter(c => c.station_id === sid).sort((a, b) => (a.sort - b.sort) || a.name.localeCompare(b.name));
+const stationenVon = bid => aktiv(S.stationen).filter(s => !bid || s.bereich_id === bid).sort((a, b) => (a.sort - b.sort) || a.name.localeCompare(b.name));
+const bereichName = id => S.bereiche.find(b => b.id === id)?.name || '';
+const kuerzel = id => { const m = S.mitglieder.find(m => m.user_id === id); return m ? (m.kuerzel || m.name) : '?'; };
+const wertText = (cp, e) => cp.typ === 'zahl' ? `${fmt(e.wert_num)} ${cp.einheit||''}`.trim() : cp.typ === 'ok' ? (e.ok ? 'i. O.' : 'n. i. O.') : cp.typ === 'probe' ? (e.wert_text || 'genommen') : (e.wert_text || (e.foto_pfad ? 'Foto' : ''));
+function stationLage(sid){
+  const cps = cpsVon(sid), d = cps.filter(c => c.rhythmus !== 'E');
+  const done = d.filter(imZeitraum).length;
+  const offen = S.abw.some(a => a.status === 'offen' && a.station_id === sid);
+  const st = cps.map(c => imZeitraum(c) ? S.latest[c.id].status : null);
+  const s = offen || st.includes('alarm') ? 'alarm' : st.includes('warn') || done < d.length ? 'warn' : 'ok';
+  return {n: d.length, done, s: d.length || offen ? s : 'grau', offen};
+}
+
+/* ---------- Datenzugriff: Supabase oder Demo ---------- */
+function sbDb(){
+  const sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_KEY, {db:{schema:'qm'}});
+  const ok = ({data, error}) => { if (error) throw new Error(error.message); return data; };
+  const urls = {};
+  return {
+    async session(){ return ok(await sb.auth.getSession()).session; },
+    async signIn(email, pw){ ok(await sb.auth.signInWithPassword({email, password:pw})); },
+    async signUp(email, pw){ return ok(await sb.auth.signUp({email, password:pw})); },
+    async signOut(){ await sb.auth.signOut(); },
+    async me(u){ return ok(await sb.from('mitglieder').select('*').eq('user_id', u).maybeSingle()); },
+    async join(u, name, kz){ return ok(await sb.from('mitglieder').insert({user_id:u, name, kuerzel:kz, rolle:'wartend'}).select().single()); },
+    async list(t, o = {}){
+      let q = sb.from(t).select('*');
+      for (const [k, v] of Object.entries(o.eq || {})) q = q.eq(k, v);
+      for (const [k, v] of Object.entries(o.gte || {})) q = q.gte(k, v);
+      if (o.order) q = q.order(o.order[0], {ascending:o.order[1]});
+      if (o.limit) q = q.limit(o.limit);
+      return ok(await q);
+    },
+    async insert(t, row){
+      const r = await sb.from(t).insert(row).select().single();
+      if (r.error && r.error.code === '23505' && row.id) return ok(await sb.from(t).select('*').eq('id', row.id).single());
+      return ok(r);
+    },
+    async update(t, id, patch){ return ok(await sb.from(t).update(patch).eq(t === 'mitglieder' ? 'user_id' : 'id', id).select().single()); },
+    async latest(){ return ok(await sb.from('letzte_eintraege').select('*')); },
+    async upload(blob, p){
+      p = p || fotoPfad(uid(), new Date());
+      const {error} = await sb.storage.from('qm-fotos').upload(p, blob, {contentType:'image/jpeg'});
+      if (error && !/exist|duplicate|409/i.test(error.message + ' ' + (error.statusCode || ''))) throw new Error(error.message);
+      return p;
+    },
+    async fotoUrl(p){ if (!urls[p]) urls[p] = ok(await sb.storage.from('qm-fotos').createSignedUrl(p, 3600)).signedUrl; return urls[p]; },
+  };
+}
+function demoDb(){
+  const K = 'qm-demo-v1'; let D, me = null;
+  try { D = JSON.parse(localStorage.getItem(K)); } catch(e){}
+  if (!D || !D.bereiche) D = demoSeed();
+  try { me = sessionStorage.getItem('qm-demo-me'); } catch(e){}
+  const save = () => { try { localStorage.setItem(K, JSON.stringify(D)); } catch(e){ toast('Demo-Speicher voll – Fotos werden nicht gespeichert'); } };
+  const jetzt = () => new Date().toISOString();
+  return {
+    demo: true, D,
+    async session(){ return me ? {user:{id:me}} : null; },
+    async signInDemo(id){ me = id; try { sessionStorage.setItem('qm-demo-me', id); } catch(e){} },
+    async signOut(){ me = null; try { sessionStorage.removeItem('qm-demo-me'); } catch(e){} },
+    async me(){ return D.mitglieder.find(m => m.user_id === me) || null; },
+    async list(t, o = {}){
+      if (SIM.off) throw netzFehler();
+      let r = [...(D[t] || [])];
+      for (const [k, v] of Object.entries(o.eq || {})) r = r.filter(x => x[k] === v);
+      for (const [k, v] of Object.entries(o.gte || {})) r = r.filter(x => x[k] >= v);
+      if (o.order){ const [c, asc] = o.order; r.sort((a, b) => (a[c] > b[c] ? 1 : a[c] < b[c] ? -1 : 0) * (asc ? 1 : -1)); }
+      return o.limit ? r.slice(0, o.limit) : r;
+    },
+    async insert(t, row){
+      if (SIM.off) throw netzFehler();
+      const da = row.id && (D[t] || []).find(x => x.id === row.id); if (da) return da;
+      row = {id:uid(), aktiv:true, ...row};
+      if (t === 'eintraege'){
+        const cp = D.checkpunkte.find(c => c.id === row.checkpunkt_id);
+        if (cp.typ === 'zahl' && row.wert_num == null) throw new Error('Messwert fehlt');
+        if (cp.foto_pflicht && !row.foto_pfad) throw new Error('Für diesen Prüfpunkt ist ein Foto Pflicht');
+        Object.assign(row, {user_id:me, erfasst_at:jetzt(), erfasst_lokal:row.erfasst_lokal || jetzt(), station_id:cp.station_id, cp_version:cp.version, status:bewerte(cp, row)});
+        delete row.aktiv;
+      }
+      if (t === 'abweichungen'){ Object.assign(row, {gemeldet_von:me, gemeldet_at:jetzt(), status:'offen'}); delete row.aktiv; }
+      if (t === 'checkpunkte') row.version = 1;
+      if (t === 'stationen' && !row.qr_token) row.qr_token = uid().replace(/-/g, '').slice(0, 12);
+      (D[t] = D[t] || []).push(row); save(); return row;
+    },
+    async update(t, id, patch){
+      if (SIM.off) throw netzFehler();
+      if (t === 'eintraege') throw new Error('Einträge sind unveränderbar');
+      const r = D[t].find(x => (t === 'mitglieder' ? x.user_id : x.id) === id);
+      if (t === 'abweichungen'){
+        if (r.status === 'erledigt') throw new Error('Abweichung ist bereits abgeschlossen');
+        if (patch.status === 'erledigt' && !String(patch.massnahme || '').trim()) throw new Error('Bitte eine Maßnahme eintragen');
+        patch = {status:patch.status, massnahme:patch.massnahme, erledigt_von:me, erledigt_at:jetzt()};
+      }
+      Object.assign(r, patch);
+      if (t === 'checkpunkte'){ r.version = (r.version || 1) + 1; r.geaendert_at = jetzt(); }
+      save(); return r;
+    },
+    async latest(){ if (SIM.off) throw netzFehler(); const m = {}; for (const e of D.eintraege){ const l = m[e.checkpunkt_id]; if (!l || zp(e) > zp(l)) m[e.checkpunkt_id] = e; } return Object.values(m); },
+    async upload(blob, p){ if (SIM.off) throw netzFehler(); p = p || 'demo/' + uid() + '.jpg'; (D.fotos = D.fotos || {})[p] = await new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(blob); }); save(); return p; },
+    async fotoUrl(p){ return D.fotos?.[p] || ''; },
+    reset(){ try { localStorage.removeItem(K); sessionStorage.removeItem('qm-demo-me'); sessionStorage.removeItem('qm-sim-off'); indexedDB.deleteDatabase('qm-app'); } catch(e){} location.hash = ''; location.reload(); },
+  };
+}
+function demoSeed(){
+  const B = (id, name, sort) => ({id, name, sort, aktiv:true});
+  const St = (id, bereich_id, name, beschreibung, sort) => ({id, bereich_id, name, beschreibung, sort, aktiv:true, qr_token:'demo-' + id});
+  let n = 0;
+  const C = (station_id, abschnitt, name, typ, x = {}) => ({id:'c' + (++n), station_id, abschnitt, name, typ, rhythmus:'T', sort:n, aktiv:true, version:1, foto_pflicht:false, ...x});
+  const cps = [
+    C('rme','Vor Start','Lauge Leitwert','zahl',{einheit:'mS', soll:92.5, warn_min:91, warn_max:94, grenz_min:90, grenz_max:95, anleitung:'Leitwert an der Anzeige der Reinigungsmaschine ablesen.', massnahme:'Lauge nachschärfen, nach 15 min neu messen und erneut eintragen.'}),
+    C('rme','Vor Start','Laugentemperatur','zahl',{einheit:'°C', soll:80, warn_min:79, warn_max:81, grenz_min:78, grenz_max:82, anleitung:'Temperatur an der Reinigungsmaschine ablesen.', massnahme:'Heizregister prüfen, Braumeister informieren.'}),
+    C('rme','Kontrollgang','Spritzungen links und rechts frei','ok',{anleitung:'Leiter rauf, Spritzrohre ansehen: alle Düsen sprühen gleichmäßig.', massnahme:'Düse reinigen. Wenn nicht möglich: Braumeister informieren.'}),
+    C('fueller','Abfüllung','O₂ Einlauf','zahl',{einheit:'ppm', warn_max:0.06, grenz_max:0.08, anleitung:'Messung am Einlauf Füller nach ca. 10 min Produktion.', massnahme:'Abfüllung anhalten, Vorspannung und Entlüftung prüfen, Braumeister informieren.'}),
+    C('fueller','Kontrollgang','Bottle-Burst funktioniert','ok',{anleitung:'Bei Flaschenplatzer muss der Füller automatisch nachspülen.', massnahme:'Abfüllung anhalten, Organe auf Scherben prüfen.'}),
+    C('fueller','Proben','FT4 Einlauf Bier (BOB)','probe',{rhythmus:'E', anleitung:'Je Sorte und Drucktank, Anfang Sorte. Röhrchen mit der angezeigten Probennummer beschriften.'}),
+    C('fueller','Wartung','Füller einschäumen','ok',{rhythmus:'W', anleitung:'Sauer beim Start, basisch am Ende.'}),
+    C('etima','Kontrolle','Etikett, Leimbild & MHD lesbar','ok',{anleitung:'Volle Kiste: alle 20 Flaschen prüfen.', massnahme:'Etikettierer anhalten, Kiste aussortieren.'}),
+    C('etima','Kontrolle','Sorte & MHD der Charge','auswahl',{optionen:['Hell','Weißbier','Pils','Export','Zitrone','Spezi'], anleitung:'Sorte wählen, MHD wird später automatisch berechnet.'}),
+    C('osmose','Täglich','Anlage ohne Störmeldung','ok',{anleitung:'Display der Steuerung prüfen.', massnahme:'Störung fotografieren, Technik informieren.'}),
+    C('osmose','Täglich','Durchfluss links','zahl',{einheit:'m³/h', soll:0.35, warn_min:0.33, warn_max:0.37, grenz_min:0.30, grenz_max:0.40, anleitung:'Anzeige am linken Durchflussmesser ablesen.'}),
+    C('osmose','Täglich','Durchfluss Mitte','zahl',{einheit:'m³/h', soll:0.5, warn_min:0.48, warn_max:0.52, grenz_min:0.45, grenz_max:0.55}),
+    C('osmose','Täglich','Durchfluss rechts','zahl',{einheit:'m³/h', soll:0.3, warn_min:0.28, warn_max:0.32, grenz_min:0.25, grenz_max:0.35}),
+    C('osmose','Monatlich','Eingangsdruck','zahl',{rhythmus:'M', einheit:'bar', soll:3.5, grenz_min:3.3, grenz_max:3.7}),
+    C('gaer','Täglich','Abhefen, Spindeln, CO₂ & EV','ok',{anleitung:'Abhefen Dienstag und Donnerstag.'}),
+    C('gaer','Proben','ST1 ZKT nach Reinigung (SPW)','probe',{rhythmus:'E', anleitung:'Erst nach Abtropfen der Tankwände nehmen.'}),
+  ];
+  const t = m => { const d = new Date(); d.setHours(6, m, 0, 0); return d.toISOString(); };
+  const E = (c, x, m, u = 'u1') => ({id:uid(), checkpunkt_id:c, station_id:cps.find(k => k.id === c).station_id, user_id:u, erfasst_at:t(m), erfasst_lokal:t(m), cp_version:1, ...x});
+  const e1 = E('c1', {wert_num:93, status:'ok'}, 40), e2 = E('c2', {wert_num:80, status:'ok'}, 41), e3 = E('c3', {ok:false, status:'alarm', kommentar:'Düse links verstopft'}, 52);
+  return {
+    bereiche:[B('b1','Wasser',20), B('b2','Gärkeller',40), B('b3','Füllerei',70), B('b4','Labor',90)],
+    stationen:[St('osmose','b1','Wasseraufbereitung Osmose','EUWA-Anlage, Durchflussmesser an der Wand',1), St('gaer','b2','Gärkeller ZKT','',1), St('rme','b3','Flaschenwaschmaschine (RME)','',1), St('fueller','b3','Füller','',2), St('etima','b3','Etikettierer','',3)],
+    checkpunkte:cps,
+    mitglieder:[{user_id:'u1', name:'Franz F.', kuerzel:'FF', rolle:'mitarbeiter', bereich_id:'b3', aktiv:true}, {user_id:'u2', name:'Chef', kuerzel:'CH', rolle:'chef', aktiv:true}, {user_id:'u3', name:'Uli', kuerzel:'UL', rolle:'admin', aktiv:true}, {user_id:'u4', name:'Neuer Kollege', kuerzel:'NK', rolle:'wartend', aktiv:true}],
+    eintraege:[e1, e2, e3],
+    abweichungen:[{id:uid(), eintrag_id:e3.id, checkpunkt_id:'c3', station_id:'rme', text:'Düse links verstopft, sprüht nur zur Hälfte.', gemeldet_von:'u1', gemeldet_at:e3.erfasst_at, status:'offen'}],
+    fotos:{},
+  };
+}
+
+/* ---------- Zustand ---------- */
+let db;
+const S = {me:null, uid:null, view:'heute', bereich:null, sid:null, cid:null, atab:'stationen',
+  bereiche:[], stationen:[], checkpunkte:[], mitglieder:[], latest:{}, heute:[], abw:[], pending:{}};
+
+async function laden(){
+  try {
+    if (!online()) throw netzFehler();
+    await ladenNetz();
+    ls.set('qm-snap-' + S.uid, {me:S.me, bereiche:S.bereiche, stationen:S.stationen, checkpunkte:S.checkpunkte, mitglieder:S.mitglieder, latest:Object.values(S.latest), heute:S.heute, abw:S.abw, stand:new Date().toISOString()});
+    S.stand = new Date().toISOString(); S.alt = false;
+  } catch(e){
+    if (!isNetErr(e)) throw e;
+    const z = ls.get('qm-snap-' + S.uid);
+    if (!z) throw new Error('Keine Verbindung und noch keine gespeicherten Daten. Bitte die App einmal mit Netz öffnen.');
+    Object.assign(S, {bereiche:z.bereiche, stationen:z.stationen, checkpunkte:z.checkpunkte, mitglieder:z.mitglieder, abw:z.abw, stand:z.stand, alt:true});
+    S.latest = Object.fromEntries(z.latest.map(e => [e.checkpunkt_id, e]));
+    S.heute = z.heute.filter(e => new Date(zp(e)) >= heute0());
+  }
+  for (const it of await korb.all()) einpflegen(it.table, it.anzeige || it.row, true);
+}
+async function ladenNetz(){
+  const [b, s, c, m, l, h, a] = await Promise.all([
+    db.list('bereiche', {order:['sort', true]}), db.list('stationen'), db.list('checkpunkte'),
+    db.list('mitglieder'), db.latest(),
+    db.list('eintraege', {gte:{erfasst_lokal:heute0().toISOString()}, order:['erfasst_lokal', false], limit:300}),
+    db.list('abweichungen', {order:['gemeldet_at', false], limit:100}),
+  ]);
+  Object.assign(S, {bereiche:b, stationen:s, checkpunkte:c, mitglieder:m, heute:h, abw:a});
+  S.latest = Object.fromEntries(l.map(e => [e.checkpunkt_id, e]));
+}
+
+/* ---------- Ansichten: Anmeldung ---------- */
+function loginView(msg = ''){
+  $('#nav').hidden = true; $('#who').textContent = '';
+  if (DEMO){
+    app.innerHTML = `<div class="h"><h2>Anmelden</h2></div><p class="sub">Demo: Wähle eine Person, um die jeweilige Ansicht zu sehen.</p>
+    ${db.D.mitglieder.map(m => `<button class="card st" data-a="demo-login" data-id="${esc(m.user_id)}"><span class="dot ${m.rolle === 'wartend' ? 'grau' : ''}"></span><span><h3>${esc(m.name)}</h3><span class="sub">${esc(ROLLE[m.rolle])}</span></span><span class="cnt">${esc(m.kuerzel)}</span></button>`).join('')}`;
+    return;
+  }
+  app.innerHTML = `<div class="h"><h2>Anmelden</h2></div>
+  <form class="card f" data-f="login"><label>E-Mail<input name="email" type="email" autocomplete="username" required></label>
+  <label>Passwort<input name="pw" type="password" autocomplete="current-password" required minlength="6"></label>
+  ${msg ? `<p class="warnbox">${esc(msg)}</p>` : ''}
+  <button class="btn">Anmelden</button>
+  <button type="button" class="btn ghost" data-a="signup">Neues Konto anlegen</button></form>`;
+}
+function joinView(){
+  app.innerHTML = `<div class="h"><h2>Willkommen</h2></div>
+  <form class="card f" data-f="join"><p class="sub" style="margin:0">Einmalig: Wie heißt du und welches Kürzel benutzt du?</p>
+  <label>Name<input name="name" required></label><label>Kürzel<input name="kz" required maxlength="6" placeholder="z. B. FF"></label>
+  <button class="btn">Weiter</button></form>`;
+}
+function waitView(){
+  $('#nav').hidden = true;
+  app.innerHTML = `<div class="card"><h2 style="font-size:26px;margin-bottom:8px">Fast geschafft</h2>
+  <p>Dein Zugang muss noch vom Admin freigeschaltet werden. Danach siehst du hier deine Prüfungen.</p>
+  <div class="row"><button class="btn" data-a="reload">Erneut prüfen</button><button class="btn ghost" data-a="logout">Abmelden</button></div></div>`;
+}
+
+/* ---------- Ansicht: Heute (Mitarbeiter) ---------- */
+function vHeute(){
+  const bs = aktiv(S.bereiche);
+  const st = stationenVon(S.bereich);
+  const all = st.map(s => ({s, l:stationLage(s.id)}));
+  const offen = all.reduce((a, x) => a + (x.l.n - x.l.done), 0);
+  let g = '', h = '';
+  for (const {s, l} of all){
+    if (!S.bereich && s.bereich_id !== g){ g = s.bereich_id; h += `<div class="grp">${esc(bereichName(g))}</div>`; }
+    h += `<button class="card st" data-a="station" data-id="${esc(s.id)}"><span class="dot ${l.s}"></span><span><h3>${esc(s.name)}</h3>
+      <span class="sub">${l.n ? `${l.done} von ${l.n} erledigt` : 'nur bei Bedarf'}${l.offen ? ' · <b style="color:var(--bad)">Abweichung offen</b>' : ''}</span>
+      ${l.n ? `<div class="bar"><i style="width:${l.done / l.n * 100}%"></i></div>` : ''}</span><span class="cnt">${l.n - l.done || '✓'}</span></button>`;
+  }
+  return `<button class="btn big" data-a="scan">${ICON.scan} Station scannen</button>
+  <div class="h" style="margin-top:18px"><div><h2>Heute</h2><div class="sub">${new Date().toLocaleDateString('de-DE', {weekday:'long', day:'numeric', month:'long'})} · ${offen} Prüfungen offen</div></div></div>
+  <div class="chips"><button class="chip" aria-pressed="${!S.bereich}" data-a="bereich" data-id="">Alle</button>
+  ${bs.map(b => `<button class="chip" aria-pressed="${S.bereich === b.id}" data-a="bereich" data-id="${esc(b.id)}">${esc(b.name)}</button>`).join('')}</div>
+  ${h || `<p class="empty">Noch keine Stationen angelegt.${kann('admin') ? ' Lege sie unter „Admin“ an.' : ''}</p>`}`;
+}
+
+/* ---------- Ansicht: Station mit Prüfpunkten ---------- */
+function cpKarte(cp){
+  const l = S.latest[cp.id], drin = imZeitraum(cp), st = drin ? l.status : '';
+  const pend = S.pending[cp.id];
+  let body = '';
+  if (cp.typ === 'ok') body = `<div class="row" style="margin-top:10px"><button class="yn y" data-a="ok" aria-label="in Ordnung">✓ i. O.</button><button class="yn n" data-a="nok" aria-label="nicht in Ordnung">✗ n. i. O.</button></div>`;
+  if (cp.typ === 'zahl') body = `<div class="row" style="margin-top:10px"><input class="inp" inputmode="decimal" placeholder="Wert" aria-label="${esc(cp.name)}" data-in><span class="sub">${esc(cp.einheit || '')}</span><button class="btn" data-a="zahl">Speichern</button></div>`;
+  if (cp.typ === 'auswahl') body = `<div class="row" style="margin-top:10px"><select class="inp" data-in aria-label="${esc(cp.name)}"><option value="">Bitte wählen</option>${(cp.optionen || []).map(o => `<option>${esc(o)}</option>`).join('')}</select><button class="btn" data-a="text">Speichern</button></div>`;
+  if (cp.typ === 'text') body = `<div class="row" style="margin-top:10px"><input class="inp" data-in aria-label="${esc(cp.name)}" style="font-size:16px"><button class="btn" data-a="text">Speichern</button></div>`;
+  if (cp.typ === 'foto') body = `<div class="row" style="margin-top:10px"><button class="btn big" data-a="nurfoto">Foto aufnehmen</button></div>`;
+  if (cp.typ === 'probe') body = `<div class="row" style="margin-top:10px"><button class="btn big" data-a="probe">Probe genommen</button></div>`;
+  const fotoBtn = cp.typ === 'foto' ? '' : `<button class="mini ${pend ? 'on' : ''}" data-a="foto">${pend ? 'Foto ✓' : (cp.foto_pflicht ? 'Foto (Pflicht)' : '+ Foto')}</button>`;
+  const last = l ? `<div class="last">${drin ? '' : 'Zuletzt: '}<b>${esc(wertText(cp, l))}</b> · ${esc(kuerzel(l.user_id))} · ${esc(datum(zp(l)))} ${l.status && l.status !== 'ok' ? `<span class="tag ${l.status}">${l.status === 'warn' ? 'Warnung' : 'Abweichung'}</span>` : ''}${l.wartet ? ' <span class="tag">wartet auf Übertragung</span>' : ''}</div>` : '';
+  const badge = cp.rhythmus === 'E' ? `<span class="tag">bei Bedarf</span>` : drin ? `<span class="tag ok">erledigt</span>` : `<span class="tag ${cp.rhythmus}">${RH[cp.rhythmus]} fällig</span>`;
+  return `<div class="cp ${st}" data-cp="${esc(cp.id)}"><div class="cp-h"><div><div class="cp-n">${esc(cp.name)}</div><div class="cp-s">${badge} ${esc(sollText(cp))}</div></div>
+    <div class="row" style="flex:none">${fotoBtn}<button class="i" data-a="info" aria-label="Anleitung">i</button></div></div>${body}${last}</div>`;
+}
+function vStation(){
+  const s = S.stationen.find(x => x.id === S.sid); if (!s) return vHeute();
+  const cps = cpsVon(s.id); let g = null, h = '';
+  for (const c of cps){ if (c.abschnitt !== g){ g = c.abschnitt; if (g) h += `<div class="grp">${esc(g)}</div>`; } h += cpKarte(c); }
+  const l = stationLage(s.id);
+  return `<button class="back" data-a="go" data-v="heute">‹ Heute</button>
+  <div class="h"><div><h2>${esc(s.name)}</h2><div class="sub">${esc(bereichName(s.bereich_id))} · ${l.n ? `${l.done} von ${l.n} erledigt` : 'nur bei Bedarf'}</div></div><span class="dot ${l.s}" style="width:18px;height:18px"></span></div>
+  ${s.beschreibung ? `<p class="sub" style="margin-top:-6px">${esc(s.beschreibung)}</p>` : ''}
+  ${h || '<p class="empty">Für diese Station sind noch keine Prüfpunkte angelegt.</p>'}
+  <button class="btn ghost" style="width:100%;margin-top:12px" data-a="mangel">+ Mangel an dieser Station melden</button>`;
+}
+
+/* ---------- Ansicht: Scanner ---------- */
+let scanner = null;
+function vScan(){
+  return `<div class="h"><h2>Station scannen</h2></div><div id="reader"></div>
+  <p class="sub" style="text-align:center">QR-Code an der Station vor die Kamera halten.</p>
+  <form class="card f" data-f="token"><label>Oder Code eintippen<input name="t" placeholder="Code unter dem QR-Code" autocapitalize="off"></label><button class="btn ghost">Öffnen</button></form>`;
+}
+async function scanStart(){
+  try {
+    await loadScript(LIB.scanner);
+    if (S.view !== 'scan') return;
+    scanner = new Html5Qrcode('reader');
+    await scanner.start({facingMode:'environment'}, {fps:10, qrbox:{width:230, height:230}}, txt => { scanStop(); oeffneToken(txt); });
+  } catch(e){ const r = $('#reader'); if (r) r.innerHTML = `<p class="empty" style="color:#fff">Kamera nicht verfügbar: ${esc(e.message || e)}</p>`; }
+}
+function scanStop(){ if (scanner){ const s = scanner; scanner = null; s.stop().catch(() => {}).finally(() => { try { s.clear(); } catch(e){} }); } }
+function oeffneToken(txt){
+  const m = String(txt).match(/station=([\w-]+)/); const t = m ? m[1] : String(txt).trim();
+  const s = S.stationen.find(x => x.qr_token === t && x.aktiv !== false);
+  if (!s){ toast('Unbekannter Code'); go('scan'); return; }
+  S.sid = s.id; go('station');
+}
+
+/* ---------- Ansicht: Lage (Chef) ---------- */
+function vLage(){
+  const d = aktiv(S.checkpunkte).filter(c => c.rhythmus !== 'E' && S.stationen.some(s => s.id === c.station_id && s.aktiv !== false));
+  const done = d.filter(imZeitraum).length;
+  const offen = S.abw.filter(a => a.status === 'offen');
+  const alarm = S.heute.filter(e => e.status === 'alarm').length, warn = S.heute.filter(e => e.status === 'warn').length;
+  const amp = aktiv(S.bereiche).map(b => {
+    const st = stationenVon(b.id); if (!st.length) return '';
+    const ls = st.map(s => stationLage(s.id));
+    const n = ls.reduce((a, l) => a + l.n, 0), dn = ls.reduce((a, l) => a + l.done, 0);
+    const ab = offen.filter(a => st.some(s => s.id === a.station_id)).length;
+    const al = S.heute.filter(e => st.some(s => s.id === e.station_id)), ea = al.filter(e => e.status === 'alarm').length, ew = al.filter(e => e.status === 'warn').length;
+    const s = ab || ea ? 'alarm' : ew || dn < n ? 'warn' : 'ok';
+    const grund = [ab && `${ab} Abweichung${ab > 1 ? 'en' : ''} offen`, ea && `${ea}× außerhalb Grenzwert`, ew && `${ew} Warnung${ew > 1 ? 'en' : ''}`, dn < n && `${n - dn} Prüfung${n - dn > 1 ? 'en' : ''} offen`].filter(Boolean).join(' · ') || 'alles erledigt';
+    return `<button class="amp" data-a="bereich-lage" data-id="${esc(b.id)}"><span class="dot ${s}"></span><span><b>${esc(b.name)}</b><div class="sub">${esc(grund)}</div></span><span class="v">${dn}/${n}</span></button>`;
+  }).join('');
+  const feed = S.heute.slice(0, 20).map(e => { const cp = S.checkpunkte.find(c => c.id === e.checkpunkt_id); if (!cp) return ''; return `<div class="feed"><span class="v">${zeit(zp(e))}${e.wartet ? '*' : ''}</span><span>${esc(cp.name)} <span class="sub">· ${esc(kuerzel(e.user_id))}</span></span><span class="v"><span class="tag ${e.status}">${esc(wertText(cp, e))}</span></span></div>`; }).join('');
+  return `<div class="h"><div><h2>Lage</h2><div class="sub">${S.alt ? 'Offline – Stand ' + esc(datum(S.stand)) : 'Stand ' + zeit(S.stand || new Date().toISOString())}</div></div><button class="btn ghost sm" data-a="refresh">Aktualisieren</button></div>
+  <div class="kpis"><div class="kpi"><b>${d.length ? Math.round(done / d.length * 100) : 0} %</b><span>fällige Prüfungen erledigt (${done}/${d.length})</span></div>
+  <div class="kpi ${offen.length ? 'alarm' : ''}"><b>${offen.length}</b><span>offene Abweichungen</span></div>
+  <div class="kpi ${alarm ? 'alarm' : warn ? 'warn' : ''}"><b>${alarm}${warn ? `<small style="font-size:.5em;color:var(--warn)"> +${warn}</small>` : ''}</b><span>Alarme heute${warn ? ' (+ Warnungen)' : ''}</span></div></div>
+  <div class="card">${amp || '<p class="empty">Noch keine Stationen.</p>'}</div>
+  <h3 style="font-size:22px;margin:20px 0 10px">Abweichungen</h3>
+  <div class="card">${[...offen, ...S.abw.filter(a => a.status !== 'offen').slice(0, 5)].map(abwHTML).join('') || '<p class="empty">Keine Abweichungen.</p>'}</div>
+  <h3 style="font-size:22px;margin:20px 0 10px">Heute erfasst</h3>
+  <div class="card">${feed || '<p class="empty">Heute noch nichts erfasst.</p>'}</div>`;
+}
+function abwHTML(a){
+  const cp = S.checkpunkte.find(c => c.id === a.checkpunkt_id), s = S.stationen.find(x => x.id === a.station_id);
+  return `<div class="mg" style="${a.status === 'offen' ? '' : 'opacity:.6'}"><div class="row"><span class="dot ${a.status === 'offen' ? 'alarm' : ''}"></span><b class="grow">${esc(cp ? cp.name : 'Mangel')}</b></div>
+  <div class="sub">${esc(s ? s.name : '')} · ${esc(kuerzel(a.gemeldet_von))} · ${esc(datum(a.gemeldet_at))}</div><div>${esc(a.text)}</div>
+  ${a.foto_pfad ? `<img class="thumb" data-foto="${esc(a.foto_pfad)}" alt="Foto zur Abweichung">` : ''}
+  ${a.status === 'offen' ? (kann('chef') ? `<form class="row" style="margin-top:8px" data-f="abschluss" data-id="${esc(a.id)}"><input class="inp" style="font-size:16px;min-height:44px" name="m" placeholder="Maßnahme" required><button class="btn okb">Abschließen</button></form>` : '')
+    : `<div class="sub" style="margin-top:4px">✓ ${esc(a.massnahme)} · ${esc(kuerzel(a.erledigt_von))} · ${esc(datum(a.erledigt_at))}</div>`}</div>`;
+}
+
+/* ---------- Ansicht: Admin ---------- */
+function vAdmin(){
+  const tab = (k, t) => `<button class="chip" aria-pressed="${S.atab === k}" data-a="atab" data-id="${k}">${t}</button>`;
+  let h = '';
+  if (S.atab === 'stationen'){
+    for (const b of S.bereiche){
+      const st = S.stationen.filter(s => s.bereich_id === b.id).sort((x, y) => (x.sort - y.sort) || x.name.localeCompare(y.name)); if (!st.length) continue;
+      h += `<div class="grp">${esc(b.name)}</div><div class="card">${st.map(s => `<div class="li ${s.aktiv === false ? 'off' : ''}"><div><div class="n">${esc(s.name)}</div><div class="sub">${cpsVon(s.id).length} Prüfpunkte${s.aktiv === false ? ' · inaktiv' : ''}</div></div><div class="row" style="flex:none"><button class="mini" data-a="qr" data-id="${esc(s.id)}">QR</button><button class="btn sm" data-a="astation" data-id="${esc(s.id)}">Bearbeiten</button></div></div>`).join('')}</div>`;
+    }
+    h = `<div class="row" style="margin-bottom:6px"><button class="btn" data-a="astation" data-id="">+ Neue Station</button><button class="btn ghost" data-a="qr-alle">Alle QR-Codes drucken</button></div>${h || '<p class="empty">Noch keine Stationen.</p>'}`;
+  }
+  if (S.atab === 'bereiche'){
+    h = `<div class="card">${S.bereiche.map(b => `<form class="li ${b.aktiv === false ? 'off' : ''}" data-f="bereich" data-id="${esc(b.id)}"><input class="inp" style="font-size:16px;min-height:44px" name="name" value="${esc(b.name)}" aria-label="Name"><input class="inp" style="font-size:16px;min-height:44px;flex:0 0 70px" name="sort" value="${esc(b.sort)}" inputmode="numeric" aria-label="Reihenfolge"><label class="row sub"><input type="checkbox" name="aktiv" ${b.aktiv !== false ? 'checked' : ''}> aktiv</label><button class="btn sm">OK</button></form>`).join('')}</div>
+    <form class="card f" data-f="bereich-neu"><label>Neuer Bereich<input name="name" required placeholder="z. B. Rohstoffannahme"></label><button class="btn">Anlegen</button></form>`;
+  }
+  if (S.atab === 'team'){
+    const ms = [...S.mitglieder].sort((a, b) => (a.rolle === 'wartend' ? -1 : 0) - (b.rolle === 'wartend' ? -1 : 0) || a.name.localeCompare(b.name));
+    h = `<p class="sub">Neue Mitarbeiter legen in der App selbst ein Konto an und erscheinen dann hier zum Freischalten.</p>
+    ${ms.map(m => `<form class="card f" data-f="mitglied" data-id="${esc(m.user_id)}" style="${m.rolle === 'wartend' ? 'border-color:var(--yel);border-width:2px' : ''}"><div class="row"><b class="grow">${esc(m.name)}</b>${m.rolle === 'wartend' ? '<span class="tag W">wartet auf Freischaltung</span>' : ''}</div>
+      <div class="f2"><label>Kürzel<input name="kuerzel" value="${esc(m.kuerzel)}"></label><label>Rolle<select name="rolle">${Object.keys(ROLLE).map(r => `<option value="${r}" ${m.rolle === r ? 'selected' : ''}>${ROLLE[r]}</option>`).join('')}</select></label></div>
+      <label>Bereich<select name="bereich_id"><option value="">–</option>${S.bereiche.map(b => `<option value="${esc(b.id)}" ${m.bereich_id === b.id ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}</select></label>
+      <div class="row"><label class="cb grow"><input type="checkbox" name="aktiv" ${m.aktiv !== false ? 'checked' : ''}> aktiv</label><button class="btn sm">Speichern</button></div></form>`).join('')}`;
+  }
+  return `<div class="h"><h2>Admin</h2></div><div class="tabs">${tab('stationen', 'Stationen')}${tab('bereiche', 'Bereiche')}${tab('team', 'Team')}</div>${h}`;
+}
+function vAStation(){
+  const s = S.stationen.find(x => x.id === S.sid) || {aktiv:true, sort:0, bereich_id:S.bereiche[0]?.id};
+  const neu = !s.id;
+  return `<button class="back" data-a="go" data-v="admin">‹ Stationen</button>
+  <div class="h"><h2>${neu ? 'Neue Station' : esc(s.name)}</h2></div>
+  <form class="card f" data-f="station"><label>Name<input name="name" value="${esc(s.name)}" required placeholder="z. B. Flaschenwaschmaschine"></label>
+  <div class="f2"><label>Bereich<select name="bereich_id">${aktiv(S.bereiche).map(b => `<option value="${esc(b.id)}" ${s.bereich_id === b.id ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}</select></label>
+  <label>Reihenfolge<input name="sort" inputmode="numeric" value="${esc(s.sort)}"></label></div>
+  <label>Beschreibung<textarea name="beschreibung" rows="2" placeholder="Wo steht sie, was ist zu beachten?">${esc(s.beschreibung)}</textarea></label>
+  <label class="cb"><input type="checkbox" name="aktiv" ${s.aktiv !== false ? 'checked' : ''}> aktiv</label>
+  <button class="btn">${neu ? 'Station anlegen' : 'Speichern'}</button></form>
+  ${neu ? '' : `<div class="h" style="margin-top:22px"><h2 style="font-size:24px">Prüfpunkte</h2><button class="btn sm" data-a="acp" data-id="">+ Prüfpunkt</button></div>
+  <div class="card">${S.checkpunkte.filter(c => c.station_id === s.id).sort((a, b) => (a.sort - b.sort)).map(c => `<div class="li ${c.aktiv === false ? 'off' : ''}"><div><div class="n">${esc(c.name)}</div><div class="sub">${esc(c.abschnitt || '–')} · ${TYP[c.typ]} · ${RH[c.rhythmus]}${sollText(c) ? ' · ' + esc(sollText(c)) : ''} · v${c.version}</div></div><button class="btn sm" data-a="acp" data-id="${esc(c.id)}">Bearbeiten</button></div>`).join('') || '<p class="empty">Noch keine Prüfpunkte.</p>'}</div>
+  <button class="btn ghost" style="width:100%" data-a="qr" data-id="${esc(s.id)}">QR-Code anzeigen &amp; drucken</button>`}`;
+}
+function vACp(){
+  const c = S.checkpunkte.find(x => x.id === S.cid) || {typ:'zahl', rhythmus:'T', aktiv:true, sort:(cpsVon(S.sid).length + 1) * 10, abschnitt:cpsVon(S.sid).at(-1)?.abschnitt || ''};
+  const neu = !c.id, s = S.stationen.find(x => x.id === S.sid);
+  const n = (k, l, ph = '') => `<label>${l}<input name="${k}" inputmode="decimal" value="${esc(fmt(c[k]))}" placeholder="${ph}"></label>`;
+  return `<button class="back" data-a="go" data-v="astation">‹ ${esc(s?.name || 'Station')}</button>
+  <div class="h"><h2>${neu ? 'Neuer Prüfpunkt' : esc(c.name)}</h2>${neu ? '' : `<span class="tag">Version ${c.version}</span>`}</div>
+  <form class="f" data-f="cp">
+  <div class="card f"><label>Bezeichnung<input name="name" value="${esc(c.name)}" required placeholder="z. B. Lauge Leitwert"></label>
+  <div class="f2"><label>Abschnitt<input name="abschnitt" value="${esc(c.abschnitt)}" placeholder="z. B. Vor Start"></label><label>Reihenfolge<input name="sort" inputmode="numeric" value="${esc(c.sort)}"></label></div>
+  <div class="f2"><label>Art<select name="typ">${Object.entries(TYP).map(([k, v]) => `<option value="${k}" ${c.typ === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+  <label>Rhythmus<select name="rhythmus">${Object.entries(RH).map(([k, v]) => `<option value="${k}" ${c.rhythmus === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label></div></div>
+  <fieldset class="card f" data-zeige="zahl"><legend>Soll- und Grenzwerte (nur Messwert)</legend>
+  <div class="f2"><label>Einheit<input name="einheit" value="${esc(c.einheit)}" placeholder="z. B. mS, °C, ppm"></label>${n('soll', 'Sollwert')}</div>
+  <div class="f2">${n('warn_min', 'Warnung unter', 'leer = keine')}${n('warn_max', 'Warnung über', 'leer = keine')}</div>
+  <div class="f2">${n('grenz_min', 'Grenzwert min', 'leer = keiner')}${n('grenz_max', 'Grenzwert max', 'leer = keiner')}</div>
+  <p class="hint" style="margin:0">Außerhalb der Warnwerte wird gelb, außerhalb der Grenzwerte rot mit Pflicht-Meldung.</p></fieldset>
+  <fieldset class="card f" data-zeige="auswahl"><legend>Auswahlmöglichkeiten</legend><label>Eine pro Zeile<textarea name="optionen" rows="4">${esc((c.optionen || []).join('\n'))}</textarea></label></fieldset>
+  <div class="card f"><label>Anleitung (hinter dem i)<textarea name="anleitung" rows="3" placeholder="Wie wird geprüft? Wo ist die Messstelle?">${esc(c.anleitung)}</textarea></label>
+  <label>Was tun bei Abweichung?<textarea name="massnahme" rows="2">${esc(c.massnahme)}</textarea></label>
+  <div><div class="sec" style="margin-top:0">Referenzfoto (zeigt, wie es richtig aussieht)</div>
+  ${c.ref_foto_pfad ? `<img class="reffoto" data-foto="${esc(c.ref_foto_pfad)}" alt="Referenzfoto">` : ''}
+  <button type="button" class="btn ghost sm" data-a="reffoto">${S.pending.ref ? 'Foto gewählt ✓' : c.ref_foto_pfad ? 'Foto ersetzen' : 'Foto hinzufügen'}</button></div>
+  <label class="cb"><input type="checkbox" name="foto_pflicht" ${c.foto_pflicht ? 'checked' : ''}> Foto bei jeder Prüfung Pflicht</label>
+  <label class="cb"><input type="checkbox" name="aktiv" ${c.aktiv !== false ? 'checked' : ''}> aktiv (inaktiv = ausgeblendet, Verlauf bleibt)</label></div>
+  ${neu ? '' : '<p class="hint">Jede Änderung erhöht die Version. Alte Einträge behalten die damals gültigen Werte.</p>'}
+  <button class="btn">${neu ? 'Prüfpunkt anlegen' : 'Änderungen speichern'}</button></form>`;
+}
+
+/* ---------- Ansicht: Ich ---------- */
+function vIch(){
+  return `<div class="h"><h2>${esc(S.me.name)}</h2></div><div class="card"><div class="li"><span>Kürzel</span><b>${esc(S.me.kuerzel)}</b></div><div class="li"><span>Rolle</span><b>${esc(ROLLE[S.me.rolle])}</b></div><div class="li"><span>Bereich</span><b>${esc(bereichName(S.me.bereich_id) || '–')}</b></div></div>
+  <div class="card"><div class="li"><span>App-Version</span><b>${APP_VERSION}</b></div><div class="li"><span>Verbindung</span><b>${online() ? 'online' : 'offline'}</b></div><div class="li"><span>Daten-Stand</span><b>${esc(S.stand ? datum(S.stand) : '–')}</b></div></div>
+  <button class="btn" style="width:100%" data-a="logout">${DEMO ? 'Person wechseln' : 'Abmelden'}</button>
+  ${DEMO ? `<button class="btn ghost" style="width:100%;margin-top:10px" data-a="sim">${SIM.off ? 'Funkloch beenden' : 'Funkloch simulieren'}</button>
+  <button class="btn ghost" style="width:100%;margin-top:10px" data-a="demo-reset">Demo-Daten zurücksetzen</button>` : ''}`;
+}
+
+/* ---------- Rendern & Navigation ---------- */
+function nav(){
+  const items = [['heute', 'Heute'], ['scan', 'Scannen']];
+  if (kann('chef')) items.push(['lage', 'Lage']);
+  if (kann('admin')) items.push(['admin', 'Admin']);
+  items.push(['ich', 'Ich']);
+  const cur = {station:'heute', astation:'admin', acp:'admin'}[S.view] || S.view;
+  $('#nav').innerHTML = items.map(([k, t]) => `<button data-a="go" data-v="${k}" aria-current="${cur === k}">${ICON[k]}${t}</button>`).join('');
+  $('#nav').hidden = false;
+}
+function render(){
+  if (S.view !== 'scan') scanStop();
+  if ((S.view === 'lage' && !kann('chef')) || (['admin', 'astation', 'acp'].includes(S.view) && !kann('admin'))) S.view = 'heute';
+  const V = {heute:vHeute, station:vStation, scan:vScan, lage:vLage, admin:vAdmin, astation:vAStation, acp:vACp, ich:vIch}[S.view] || vHeute;
+  app.innerHTML = V();
+  nav(); fotosLaden();
+  if (S.view === 'scan') scanStart();
+  if (S.view === 'acp') typFelder();
+}
+function go(v){ S.view = v; render(); window.scrollTo(0, 0); }
+async function fotosLaden(root = document){
+  for (const img of root.querySelectorAll('img[data-foto]:not([src])')){ try { img.src = await db.fotoUrl(img.dataset.foto); } catch(e){} }
+}
+function typFelder(){ const t = app.querySelector('[name=typ]')?.value; app.querySelectorAll('[data-zeige]').forEach(f => f.hidden = f.dataset.zeige !== t); }
+
+/* ---------- Blatt (Dialog) ---------- */
+function blatt(h){ shb.innerHTML = h; sh.hidden = false; shb.querySelector('textarea,input,button')?.focus(); }
+function zu(){ sh.hidden = true; shb.innerHTML = ''; }
+sh.addEventListener('click', e => { if (e.target === sh) zu(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !sh.hidden) zu(); });
+
+function info(cp){
+  blatt(`<h3>${esc(cp.name)}</h3><p class="sub">${esc(RH[cp.rhythmus])} · ${esc(TYP[cp.typ])} · Version ${cp.version}</p>
+  ${sollText(cp) ? `<p><b>${esc(sollText(cp))}</b>${spanne(cp.warn_min, cp.warn_max, cp.einheit) ? `<br><span class="sub">Warnbereich außerhalb ${esc(spanne(cp.warn_min, cp.warn_max, cp.einheit))}</span>` : ''}</p>` : ''}
+  <div class="sec">So wird geprüft</div><p>${esc(cp.anleitung || 'Noch keine Anleitung hinterlegt.')}</p>
+  ${cp.ref_foto_pfad ? `<img class="reffoto" data-foto="${esc(cp.ref_foto_pfad)}" alt="Referenzfoto">` : ''}
+  ${cp.massnahme ? `<div class="sec">Bei Abweichung</div><p class="warnbox">${esc(cp.massnahme)}</p>` : ''}
+  <button class="btn" style="width:100%;margin-top:14px" data-b="zu">Verstanden</button>`);
+  fotosLaden(shb);
+}
+function meldeBlatt(cp, daten, titel){
+  let foto = cp ? S.pending[cp.id] : null;
+  blatt(`<h3>${esc(titel)}</h3>${cp ? `<p><b>${esc(cp.name)}</b>${daten.wert_num != null ? ` – ${esc(fmt(daten.wert_num))} ${esc(cp.einheit || '')}` : ''}${sollText(cp) ? `<br><span class="sub">${esc(sollText(cp))}</span>` : ''}</p>${cp.massnahme ? `<p class="warnbox">${esc(cp.massnahme)}</p>` : ''}` : ''}
+  <form class="f" data-b-f="melden"><label>Was ist los?<textarea name="text" rows="3" required></textarea></label>
+  <button type="button" class="btn ghost" data-b="foto">${foto ? 'Foto ✓' : '+ Foto'}</button>
+  <div class="row"><button type="button" class="btn ghost" data-b="zu">Abbrechen</button><button class="btn badb grow">Melden</button></div></form>`);
+  shb.onclick = async e => {
+    const b = e.target.closest('[data-b]'); if (!b) return;
+    if (b.dataset.b === 'zu') zu();
+    if (b.dataset.b === 'foto'){ const f = await fotoWaehlen(); if (f){ foto = f; b.textContent = 'Foto ✓'; } }
+  };
+  shb.querySelector('form').onsubmit = async e => {
+    e.preventDefault(); const text = e.target.text.value.trim(); if (!text) return;
+    const btn = e.target.querySelector('.badb'); btn.disabled = true;
+    try {
+      if (cp){ if (foto) S.pending[cp.id] = foto; await erfassen(cp, {...daten, kommentar:text}, text); }
+      else {
+        const id = uid(), jetzt = new Date(), a = {id, station_id:S.sid, text, foto_pfad:foto ? fotoPfad(id, jetzt) : null};
+        await inKorb('abweichungen', a, foto, {...a, gemeldet_von:S.uid, gemeldet_at:jetzt.toISOString(), status:'offen'});
+        toast(online() ? 'Mangel gemeldet' : 'Offline gespeichert – wird übertragen'); render(); sync();
+      }
+      zu();
+    } catch(err){ btn.disabled = false; toast(err.message); }
+  };
+}
+
+/* ---------- Erfassen ---------- */
+function fotoWaehlen(){
+  return new Promise(res => {
+    const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.setAttribute('capture', 'environment');
+    i.onchange = async () => { const f = i.files[0]; res(f ? await verkleinern(f, DEMO ? 800 : 1200) : null); };
+    i.click();
+  });
+}
+async function verkleinern(file, max){
+  try {
+    const img = await new Promise((r, j) => { const x = new Image(); x.onload = () => r(x); x.onerror = j; x.src = URL.createObjectURL(file); });
+    const s = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement('canvas');
+    c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(img.src);
+    return await new Promise(r => c.toBlob(r, 'image/jpeg', 0.8));
+  } catch(e){ return file; }
+}
+async function erfassen(cp, daten, meldung){
+  if (cp.foto_pflicht && !S.pending[cp.id]){ toast('Bitte zuerst ein Foto aufnehmen'); return; }
+  const id = uid(), jetzt = new Date(), foto = S.pending[cp.id] || null, pfad = foto ? fotoPfad(id, jetzt) : null;
+  const row = {id, checkpunkt_id:cp.id, ok:daten.ok ?? null, wert_num:daten.wert_num ?? null, wert_text:daten.wert_text ?? null, kommentar:daten.kommentar ?? null, foto_pfad:pfad, erfasst_lokal:jetzt.toISOString()};
+  const status = bewerte(cp, row);
+  await inKorb('eintraege', row, foto, {...row, user_id:S.uid, station_id:cp.station_id, status});
+  if (status === 'alarm'){
+    const a = {id:uid(), eintrag_id:id, checkpunkt_id:cp.id, station_id:cp.station_id, text:meldung || 'Grenzwert überschritten', foto_pfad:pfad};
+    await inKorb('abweichungen', a, null, {...a, gemeldet_von:S.uid, gemeldet_at:jetzt.toISOString(), status:'offen'});
+  }
+  delete S.pending[cp.id];
+  toast(!online() ? 'Offline gespeichert – wird übertragen, sobald Netz da ist' : status === 'alarm' ? 'Abweichung gemeldet' : status === 'warn' ? 'Gespeichert – Wert im Warnbereich' : 'Gespeichert ✓');
+  render(); sync();
+}
+async function inKorb(table, row, foto, anzeige){
+  await korb.put({key:korb.key(), table, row, foto, anzeige});
+  einpflegen(table, anzeige, true); netz();
+}
+function einpflegen(t, r, wartet){
+  r = {...r, wartet};
+  if (t === 'eintraege'){
+    const l = S.latest[r.checkpunkt_id]; if (!l || l.id === r.id || zp(r) >= zp(l)) S.latest[r.checkpunkt_id] = r;
+    const i = S.heute.findIndex(x => x.id === r.id);
+    if (i >= 0) S.heute[i] = r; else if (new Date(zp(r)) >= heute0()) S.heute.unshift(r);
+  } else {
+    const i = S.abw.findIndex(x => x.id === r.id); if (i >= 0) S.abw[i] = r; else S.abw.unshift(r);
+  }
+}
+
+/* ---------- Übertragen (Ausgangskorb leeren) ---------- */
+let syncLaeuft = false;
+async function sync(){
+  if (syncLaeuft || !online() || !S.me) return netz();
+  syncLaeuft = true; netz(); let geaendert = false;
+  try {
+    if (!DEMO && !(await db.session())) return;
+    for (const it of await korb.all()){
+      if (it.fehler) continue;
+      try {
+        if (it.foto) await db.upload(it.foto, it.row.foto_pfad);
+        const r = await db.insert(it.table, it.row);
+        await korb.del(it.key); einpflegen(it.table, r, false); geaendert = true;
+        if (it.table === 'eintraege' && r.status === 'alarm' && !S.abw.some(a => a.eintrag_id === r.id)){
+          const cp = S.checkpunkte.find(c => c.id === r.checkpunkt_id);
+          const a = {id:uid(), eintrag_id:r.id, checkpunkt_id:r.checkpunkt_id, station_id:r.station_id, text:'Grenzwert überschritten (beim Übertragen festgestellt)', foto_pfad:r.foto_pfad};
+          await inKorb('abweichungen', a, null, {...a, gemeldet_von:S.uid, gemeldet_at:new Date().toISOString(), status:'offen'});
+          toast(`${cp ? cp.name : 'Wert'}: außerhalb Grenzwert – Abweichung gemeldet`, 4000);
+        }
+      } catch(e){
+        if (isNetErr(e)) break;
+        it.fehler = e.message; await korb.put(it);
+      }
+    }
+    // Wurde zwischendurch eine Abweichung ergänzt? Dann gleich mitsenden.
+    if ((await korb.all()).some(i => !i.fehler) && online()){ syncLaeuft = false; return sync(); }
+  } catch(e){ /* nächster Versuch beim nächsten Durchlauf */ }
+  finally { syncLaeuft = false; await netz(); if (geaendert && !tippt()) render(); }
+}
+async function netz(){
+  const items = (await korb.all()).filter(i => !(i.table === 'abweichungen' && i.row.eintrag_id)), wart = items.filter(i => !i.fehler).length, fehl = items.filter(i => i.fehler).length;
+  const el = $('#netz'), w = n => n === 1 ? '1 Eintrag' : `${n} Einträge`;
+  let t = '', c = '';
+  if (!online()){ t = `Offline – Erfassen geht weiter${wart ? ` · ${w(wart)} warten` : ''}`; c = 'off'; }
+  else if (wart) t = syncLaeuft ? `Überträgt ${w(wart)} …` : `${w(wart)} warten auf Übertragung`;
+  else if (S.alt) t = 'Verbindung wieder da – Daten werden aktualisiert …';
+  if (fehl){ t += (t ? ' · ' : '') + `${fehl} nicht übertragbar – antippen`; c = 'fehl'; }
+  el.textContent = t; el.className = 'netz ' + c; el.hidden = !t;
+}
+$('#netz').addEventListener('click', async () => {
+  const f = (await korb.all()).filter(i => i.fehler); if (!f.length) return sync();
+  blatt(`<h3>Nicht übertragbar</h3><p class="sub">Diese Einträge hat die Datenbank abgelehnt. Meist hat sich der Prüfpunkt inzwischen geändert.</p>
+  ${f.map(i => { const cp = S.checkpunkte.find(c => c.id === (i.row.checkpunkt_id)); return `<div class="li"><div><div class="n">${esc(cp ? cp.name : 'Mangelmeldung')}</div><div class="sub">${esc(datum(i.row.erfasst_lokal || i.anzeige?.gemeldet_at || new Date().toISOString()))} · ${esc(i.fehler)}</div></div></div>`; }).join('')}
+  <div class="row" style="margin-top:14px"><button class="btn ghost grow" data-b="weg">Verwerfen</button><button class="btn grow" data-b="nochmal">Erneut versuchen</button></div>`);
+  shb.onclick = async e => {
+    const b = e.target.closest('[data-b]'); if (!b) return;
+    for (const i of f){ if (b.dataset.b === 'weg') await korb.del(i.key); else { delete i.fehler; await korb.put(i); } }
+    zu(); if (b.dataset.b === 'weg'){ await laden(); render(); } sync();
+  };
+});
+
+/* ---------- QR-Codes ---------- */
+const stationUrl = s => location.origin + location.pathname + '#station=' + s.qr_token;
+async function qrSvg(text){ await loadScript(LIB.qr); const q = qrcode(0, 'M'); q.addData(text); q.make(); return q.createSvgTag({cellSize:4, margin:2, scalable:true}); }
+async function qrZeigen(s){
+  blatt(`<div class="qrbox"><h3>${esc(s.name)}</h3><div id="qrimg" class="sub">QR-Code wird erzeugt …</div><div class="sub">${esc(bereichName(s.bereich_id))} · Code ${esc(s.qr_token)}</div></div>
+  <div class="row" style="margin-top:14px"><button class="btn ghost grow" data-b="zu">Schließen</button><button class="btn grow" data-b="druck">Drucken</button></div>`);
+  shb.onclick = e => { const b = e.target.closest('[data-b]'); if (!b) return; if (b.dataset.b === 'zu') zu(); if (b.dataset.b === 'druck') drucken([s]); };
+  try { $('#qrimg').innerHTML = await qrSvg(stationUrl(s)); } catch(e){ $('#qrimg').textContent = e.message; }
+}
+async function drucken(liste){
+  try {
+    const logo = $('#logo') ? `<img src="logo.png" alt="">` : '';
+    const parts = await Promise.all(liste.map(async s => `<div class="lbl">${logo}${await qrSvg(stationUrl(s))}<b>${esc(s.name)}</b><small>${esc(bereichName(s.bereich_id))} · ${esc(s.qr_token)}</small></div>`));
+    $('#print').innerHTML = parts.join(''); window.print();
+  } catch(e){ toast(e.message); }
+}
+
+/* ---------- Ereignisse ---------- */
+app.addEventListener('click', async e => {
+  const t = e.target.closest('[data-a]'); if (!t) return;
+  const a = t.dataset.a, id = t.dataset.id;
+  try {
+    if (a === 'go'){ if (t.dataset.v === 'astation' && !S.sid) return go('admin'); return go(t.dataset.v); }
+    if (a === 'demo-login'){ await db.signInDemo(id); return start(); }
+    if (a === 'demo-reset') return db.reset();
+    if (a === 'sim'){ SIM.off = !SIM.off; try { sessionStorage.setItem('qm-sim-off', SIM.off ? '1' : '0'); } catch(e){} toast(SIM.off ? 'Funkloch: keine Verbindung' : 'Verbindung wieder da'); netz(); if (!SIM.off) await wiederOnline(); return render(); }
+    if (a === 'logout'){ if ((await korb.all()).length && !DEMO){ toast('Erst abmelden, wenn alle Einträge übertragen sind', 4000); return; } await db.signOut(); Object.assign(S, {me:null, view:'heute', bereich:null, sid:null, cid:null, pending:{}}); return start(); }
+    if (a === 'reload') return start();
+    if (a === 'signup') return signupView();
+    if (a === 'scan') return go('scan');
+    if (a === 'bereich'){ S.bereich = id || null; return render(); }
+    if (a === 'bereich-lage'){ S.bereich = id; return go('heute'); }
+    if (a === 'station'){ S.sid = id; return go('station'); }
+    if (a === 'refresh'){ await laden(); toast(S.alt ? 'Offline – gespeicherter Stand' : 'Aktualisiert'); sync(); return render(); }
+    if (a === 'mangel') return meldeBlatt(null, {}, 'Mangel melden');
+    if (a === 'atab'){ S.atab = id; return render(); }
+    if (a === 'astation'){ S.sid = id || null; return go('astation'); }
+    if (a === 'acp'){ S.cid = id || null; delete S.pending.ref; return go('acp'); }
+    if (a === 'qr') return qrZeigen(S.stationen.find(s => s.id === id));
+    if (a === 'qr-alle') return drucken(stationenVon(null));
+    if (a === 'reffoto'){ const f = await fotoWaehlen(); if (f){ S.pending.ref = f; t.textContent = 'Foto gewählt ✓'; } return; }
+    const card = t.closest('[data-cp]'); if (!card) return;
+    const cp = S.checkpunkte.find(c => c.id === card.dataset.cp), inp = card.querySelector('[data-in]');
+    if (a === 'info') return info(cp);
+    if (a === 'foto'){ const f = await fotoWaehlen(); if (f){ S.pending[cp.id] = f; t.textContent = 'Foto ✓'; t.classList.add('on'); } return; }
+    t.disabled = true;
+    if (a === 'ok') await erfassen(cp, {ok:true});
+    if (a === 'nok'){ t.disabled = false; return meldeBlatt(cp, {ok:false}, 'Nicht in Ordnung'); }
+    if (a === 'zahl'){
+      const v = num(inp.value); if (v == null){ t.disabled = false; inp.focus(); return toast('Bitte einen Wert eingeben'); }
+      if (bewerte(cp, {wert_num:v}) === 'alarm'){ t.disabled = false; return meldeBlatt(cp, {wert_num:v}, 'Grenzwert überschritten'); }
+      await erfassen(cp, {wert_num:v});
+    }
+    if (a === 'text'){ const v = inp.value.trim(); if (!v){ t.disabled = false; return toast('Bitte etwas eingeben'); } await erfassen(cp, {wert_text:v}); }
+    if (a === 'probe'){ const d = new Date(), nr = `P${String(d.getFullYear()).slice(2)}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}-${uid().slice(0, 4).toUpperCase()}`; await erfassen(cp, {wert_text:nr}); blatt(`<h3>Probennummer</h3><p style="font-family:'Barlow Condensed',Barlow,system-ui,sans-serif;font-size:44px;font-weight:700;margin:6px 0 4px">${nr}</p><p class="sub">Bitte so auf das Röhrchen schreiben. Das Labor ordnet das Ergebnis darüber zu.</p><button class="btn" style="width:100%" data-b="zu">Erledigt</button>`); shb.onclick = ev => { if (ev.target.closest('[data-b=zu]')) zu(); }; }
+    if (a === 'nurfoto'){ const f = await fotoWaehlen(); if (!f){ t.disabled = false; return; } S.pending[cp.id] = f; await erfassen(cp, {}); }
+  } catch(err){ t.disabled = false; toast(err.message); }
+});
+app.addEventListener('change', e => { if (e.target.name === 'typ') typFelder(); });
+app.addEventListener('submit', async e => {
+  e.preventDefault();
+  const f = e.target, F = new FormData(f), k = f.dataset.f, btn = f.querySelector('button:not([type=button])');
+  const val = n => String(F.get(n) ?? '').trim();
+  if (k !== 'token' && !online()){ toast('Dafür ist eine Verbindung nötig. Prüfungen erfassen geht auch offline.', 4000); return; }
+  if (btn) btn.disabled = true;
+  try {
+    if (k === 'login'){ await db.signIn(val('email'), F.get('pw')); return start(); }
+    if (k === 'signup'){ const r = await db.signUp(val('email'), F.get('pw')); if (!r.session) return loginView('Bestätige bitte deine E-Mail-Adresse über den Link in der Mail und melde dich dann an.'); return start(); }
+    if (k === 'join'){ S.me = await db.join(S.uid, val('name'), val('kz').toUpperCase()); return start(); }
+    if (k === 'token') return oeffneToken(val('t'));
+    if (k === 'abschluss'){ const r = await db.update('abweichungen', f.dataset.id, {status:'erledigt', massnahme:val('m')}); Object.assign(S.abw.find(a => a.id === r.id), r); toast('Abgeschlossen'); return render(); }
+    if (k === 'bereich'){ const r = await db.update('bereiche', f.dataset.id, {name:val('name'), sort:parseInt(val('sort')) || 0, aktiv:F.get('aktiv') === 'on'}); Object.assign(S.bereiche.find(b => b.id === r.id), r); toast('Gespeichert'); return render(); }
+    if (k === 'bereich-neu'){ S.bereiche.push(await db.insert('bereiche', {name:val('name'), sort:(S.bereiche.length + 1) * 10})); return render(); }
+    if (k === 'mitglied'){ const r = await db.update('mitglieder', f.dataset.id, {kuerzel:val('kuerzel'), rolle:val('rolle'), bereich_id:val('bereich_id') || null, aktiv:F.get('aktiv') === 'on'}); Object.assign(S.mitglieder.find(m => m.user_id === r.user_id), r); toast('Gespeichert'); return render(); }
+    if (k === 'station'){
+      const row = {name:val('name'), bereich_id:val('bereich_id'), sort:parseInt(val('sort')) || 0, beschreibung:val('beschreibung') || null, aktiv:F.get('aktiv') === 'on'};
+      if (S.sid){ Object.assign(S.stationen.find(s => s.id === S.sid), await db.update('stationen', S.sid, row)); toast('Gespeichert'); }
+      else { const r = await db.insert('stationen', row); S.stationen.push(r); S.sid = r.id; toast('Station angelegt – jetzt Prüfpunkte hinzufügen'); }
+      return render();
+    }
+    if (k === 'cp'){
+      const n = x => num(F.get(x));
+      const row = {name:val('name'), abschnitt:val('abschnitt') || null, sort:parseInt(val('sort')) || 0, typ:val('typ'), rhythmus:val('rhythmus'),
+        einheit:val('einheit') || null, soll:n('soll'), warn_min:n('warn_min'), warn_max:n('warn_max'), grenz_min:n('grenz_min'), grenz_max:n('grenz_max'),
+        optionen:val('optionen') ? val('optionen').split('\n').map(s => s.trim()).filter(Boolean) : null,
+        anleitung:val('anleitung') || null, massnahme:val('massnahme') || null, foto_pflicht:F.get('foto_pflicht') === 'on', aktiv:F.get('aktiv') === 'on'};
+      if (row.typ !== 'zahl') Object.assign(row, {soll:null, warn_min:null, warn_max:null, grenz_min:null, grenz_max:null});
+      const pruef = [[row.grenz_min, row.warn_min], [row.warn_max, row.grenz_max], [row.grenz_min, row.grenz_max]];
+      if (pruef.some(([a, b]) => a != null && b != null && a > b)) throw new Error('Werte passen nicht: Grenze min ≤ Warnung unter ≤ Warnung über ≤ Grenze max');
+      if (S.pending.ref){ row.ref_foto_pfad = await db.upload(S.pending.ref); delete S.pending.ref; }
+      if (S.cid){ Object.assign(S.checkpunkte.find(c => c.id === S.cid), await db.update('checkpunkte', S.cid, row)); toast('Gespeichert – neue Version'); }
+      else { S.checkpunkte.push(await db.insert('checkpunkte', {...row, station_id:S.sid})); toast('Prüfpunkt angelegt'); }
+      return go('astation');
+    }
+  } catch(err){ toast(err.message, 4000); }
+  finally { if (btn && document.contains(btn)) btn.disabled = false; }
+});
+$('#nav').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (b) go(b.dataset.v); });
+function signupView(){
+  app.innerHTML = `<div class="h"><h2>Konto anlegen</h2></div>
+  <form class="card f" data-f="signup"><label>E-Mail<input name="email" type="email" required autocomplete="username"></label>
+  <label>Passwort<input name="pw" type="password" required minlength="6" autocomplete="new-password"></label>
+  <button class="btn">Konto anlegen</button><button type="button" class="btn ghost" data-a="reload">Zurück zur Anmeldung</button></form>`;
+}
+window.addEventListener('hashchange', () => { const m = location.hash.match(/station=([\w-]+)/); if (m && S.me) oeffneToken(m[1]); });
+
+/* ---------- Start, Offline-Wechsel, Aktualisierung ---------- */
+async function start(){
+  try {
+    $('#title').textContent = CFG.BRAUEREI;
+    if (!db){
+      if (!DEMO){ try { await loadScript(LIB.supabase); } catch(e){ throw new Error('Die App wurde noch nie mit Netz geöffnet. Bitte einmal mit Verbindung starten.'); } }
+      db = DEMO ? demoDb() : sbDb();
+      $('#demoBar').hidden = !DEMO;
+    }
+    let s = null;
+    try { s = await db.session(); } catch(e){ if (!isNetErr(e)) throw e; }
+    if (s) S.uid = s.user.id;
+    else if (!online() && ls.get('qm-last-uid')) S.uid = ls.get('qm-last-uid');
+    else return loginView();
+    try { S.me = await db.me(S.uid); } catch(e){ if (!isNetErr(e)) throw e; S.me = ls.get('qm-snap-' + S.uid)?.me || null; }
+    if (!S.me) return DEMO ? loginView() : online() ? joinView() : loginView('Keine Verbindung. Bitte einmal mit Netz anmelden.');
+    ls.set('qm-last-uid', S.uid);
+    $('#who').innerHTML = `${esc(S.me.kuerzel || S.me.name)}<br>${esc(ROLLE[S.me.rolle])}`;
+    if (S.me.rolle === 'wartend' || S.me.aktiv === false) return waitView();
+    await laden();
+    if (S.bereich === null && S.me.bereich_id) S.bereich = S.me.bereich_id;
+    const m = location.hash.match(/station=([\w-]+)/);
+    if (m){ history.replaceState(null, '', location.pathname); oeffneToken(m[1]); }
+    else { S.view = kann('chef') && S.view === 'heute' && S.me.rolle !== 'admin' ? 'lage' : S.view; render(); }
+    netz(); sync(); versionHinweis();
+  } catch(err){ app.innerHTML = `<div class="card"><h2 style="font-size:24px">Fehler beim Laden</h2><p>${esc(err.message)}</p><button class="btn" data-a="reload">Nochmal versuchen</button></div>`; }
+}
+async function wiederOnline(){
+  netz(); if (!S.me || !online()) return;
+  await sync();
+  try { await laden(); netz(); if (!tippt()) render(); } catch(e){}
+}
+window.addEventListener('online', wiederOnline);
+window.addEventListener('offline', () => { netz(); if (S.view === 'ich') render(); });
+setInterval(() => { if (document.visibilityState === 'visible' && S.me && online()) sync(); }, 60 * 1000);
+setInterval(async () => { if (document.visibilityState === 'visible' && S.me && online() && !tippt()){ try { await laden(); if (!tippt()) render(); } catch(e){} } }, 2 * 60 * 1000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.me) wiederOnline(); });
+
+function versionHinweis(){
+  const vorher = ls.get('qm-version'); ls.set('qm-version', APP_VERSION);
+  if (!vorher || vorher === APP_VERSION) return;
+  blatt(`<h3>Neue Version ${APP_VERSION}</h3><p class="sub">Die App wurde aktualisiert (vorher ${esc(vorher)}).</p>
+  ${(NEU[APP_VERSION] || []).length ? `<div class="sec">Neu</div><ul style="margin:0;padding-left:20px">${NEU[APP_VERSION].map(t => `<li style="margin-bottom:6px">${esc(t)}</li>`).join('')}</ul>` : ''}
+  <button class="btn" style="width:100%;margin-top:14px" data-b="zu">Alles klar</button>`);
+  shb.onclick = e => { if (e.target.closest('[data-b=zu]')) zu(); };
+}
+function swStart(){
+  if (!('serviceWorker' in navigator) || !/^https?:$/.test(location.protocol)) return;
+  navigator.serviceWorker.addEventListener('message', e => { if (e.data === 'update') $('#update').hidden = false; });
+  navigator.serviceWorker.register('sw.js').then(reg => {
+    const pruefe = () => { if (online()) (reg.active || reg.waiting || reg.installing)?.postMessage('pruefen'); };
+    setTimeout(pruefe, 4000);
+    setInterval(pruefe, 30 * 60 * 1000);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') pruefe(); });
+    window.addEventListener('online', pruefe);
+  }).catch(() => {});
+}
+$('#updBtn').addEventListener('click', async () => {
+  if ((await korb.all()).length && online()) await sync();
+  location.reload();
+});
+swStart();
+start();
+}
+</script>
+</body>
+</html>
