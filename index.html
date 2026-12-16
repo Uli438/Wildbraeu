@@ -136,6 +136,9 @@ legend{font-family:var(--cond);font-size:20px;font-weight:700;padding:0 6px}
 .zchip{display:inline-flex;align-items:center;gap:6px;background:var(--brown);color:#fff;border-radius:20px;padding:4px 6px 4px 12px;font-weight:600}
 .zchip button{border:0;background:#ffffff33;color:#fff;border-radius:50%;width:28px;height:28px}
 .plan{background:var(--okbg);color:var(--ok);border-radius:10px;padding:10px 12px;font-weight:600}
+.ortk{border-color:var(--accent);border-width:1.5px}
+.aktionen{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.feldrow{border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:8px;display:grid;gap:8px;background:var(--bg)}
 .savebar{position:sticky;bottom:calc(70px + env(safe-area-inset-bottom));display:flex;gap:8px;padding:10px 0;background:linear-gradient(transparent,var(--bg) 30%)}
 </style>
 <nav class="nav" id="nav" hidden></nav>
@@ -182,8 +185,11 @@ const CFG = {
   LOGIN_DOMAIN: 'qm.wildbraeu.de', // nur intern: Kürzel "FF" wird zu ff@qm.wildbraeu.de
 };
 /* Bei jeder neuen Version hochzählen und kurz beschreiben, was neu ist. */
-const APP_VERSION = '2.0.0';
+const APP_VERSION = '3.0.0';
 const NEU = {
+  '3.0.0': ['Chargen: An Tanks und Stationen siehst du, was gerade drin ist, und erfasst Abläufe wie Sud anlegen, Umlagern, Abfüllen.',
+            'Jede Charge hat eine Akte mit Herkunft, Verbleib, Prüfungen, Proben und Abweichungen – auch aus den Vorstufen.',
+            'Verwaltung: Orts-, Chargen- und Ablaufarten mit eigenem Formular selbst anlegen.'],
   '2.0.0': ['Neue Startseite „Aufgaben“: zeigt nur, was jetzt zu tun ist.',
             'Anmelden mit Kürzel und PIN. Mitarbeiter legt der Admin an.',
             'Verwaltung neu: Bereiche, Stationen, Prüfungen und Mitarbeiter frei anlegen, mit flexiblen Zeiten.'],
@@ -233,6 +239,7 @@ const ICON = {
   aufgaben:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/></svg>',
   scan:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M8 12h8"/></svg>',
   lage:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="6" r="2.5"/><circle cx="12" cy="12" r="2.5"/><circle cx="12" cy="18" r="2.5"/></svg>',
+  chargen:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="5" cy="6" r="2.5"/><circle cx="5" cy="18" r="2.5"/><circle cx="19" cy="12" r="2.5"/><path d="M7.5 6.5l9 4.5M7.5 17.5l9-4.5"/></svg>',
   verw:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>',
 };
 
@@ -404,7 +411,7 @@ function sbDb(){
 
 /* ---------- Datenzugriff: Demo (alles im Browser) ---------- */
 function demoDb(){
-  const K = 'qm-demo-v2'; let D, me = null;
+  const K = 'qm-demo-v3'; let D, me = null;
   try { D = JSON.parse(localStorage.getItem(K)); } catch(e){}
   if (!D || !D.bereiche) D = demoSeed();
   try { me = sessionStorage.getItem('qm-demo-me'); } catch(e){}
@@ -441,10 +448,20 @@ function demoDb(){
       if (t === 'abweichungen') Object.assign(row, {gemeldet_von:me, gemeldet_at:jetzt(), status:'offen'});
       if (t === 'checkpunkte') row.version = 1;
       if (t === 'stationen' && !row.qr_token) row.qr_token = uid().replace(/-/g, '').slice(0, 12);
+      if (t === 'arten') row.version = 1;
+      if (t === 'knoten'){
+        const art = D.arten.find(a => a.id === row.art_id), jahr = new Date(row.von || jetzt()).getFullYear(), zk = row.art_id + ':' + jahr;
+        D.zaehler = D.zaehler || {}; D.zaehler[zk] = (D.zaehler[zk] || 0) + 1;
+        Object.assign(row, {erstellt_von:me, von:row.von || jetzt(), status:row.status || 'aktiv'});
+        if (!row.nummer){ let nr = nummerNach(art?.config?.nummer, D.stationen.find(x => x.id === row.ort_id), row.von, D.zaehler[zk]); const gl = (D.knoten || []).filter(k => k.nummer === nr || String(k.nummer).startsWith(nr + '-')).length; row.nummer = gl ? nr + '-' + (gl + 1) : nr; }
+      }
+      if (t === 'ereignisse'){ const art = D.arten.find(a => a.id === row.art_id); Object.assign(row, {user_id:me, erfasst_at:jetzt(), zeitpunkt:row.zeitpunkt || jetzt(), art_version:art?.version || 1}); }
+      if (t === 'kanten') row.erfasst_von = me;
       (D[t] = D[t] || []).push(row); save(); return row;
     },
     async update(t, id, patch){
       netz();
+      if (t === 'knoten'){ const k = D.knoten.find(x => x.id === id); if (k?.status === 'abgeschlossen' && patch.status === 'aktiv' && D.mitglieder.find(m => m.user_id === me)?.rolle !== 'admin') throw new Error('Abgeschlossene Charge kann nur der Admin wieder öffnen'); }
       if (t === 'eintraege') throw new Error('Einträge sind unveränderbar');
       const r = D[t].find(x => (t === 'mitglieder' ? x.user_id : x.id) === id);
       if (t === 'abweichungen'){
@@ -453,7 +470,8 @@ function demoDb(){
         patch = {status:patch.status, massnahme:patch.massnahme, erledigt_von:me, erledigt_at:jetzt()};
       }
       Object.assign(r, patch);
-      if (t === 'checkpunkte'){ r.version = (r.version || 1) + 1; r.geaendert_at = jetzt(); }
+      if (t === 'checkpunkte' || t === 'arten'){ r.version = (r.version || 1) + 1; r.geaendert_at = jetzt(); }
+      if (t === 'knoten' && r.status === 'abgeschlossen' && !r.bis) r.bis = jetzt();
       save(); const {pin, ...y} = r; return y;
     },
     async latest(){ netz(); const m = {}; for (const e of D.eintraege){ const l = m[e.checkpunkt_id]; if (!l || zp(e) > zp(l)) m[e.checkpunkt_id] = e; } return Object.values(m); },
@@ -487,16 +505,62 @@ function demoSeed(){
   const t = (h, m) => { const d = new Date(); d.setHours(h, m, 0, 0); return d.toISOString(); };
   const E = (c, x, h, m, u = 'u1') => ({id:uid(), checkpunkt_id:c, station_id:cps.find(k => k.id === c).station_id, user_id:u, erfasst_at:t(h, m), erfasst_lokal:t(h, m), cp_version:1, ...x});
   const e3 = E('c9', {ok:false, status:'alarm', kommentar:'Störung Vorfilter'}, 6, 52, 'u5');
+  // --- Kern: Arten, Orte, Beispiel-Chargen ---
+  const A = (id, klasse, name, x = {}) => ({id, klasse, name, status:'frei', aktiv:true, version:1, config:{}, felder:[], ortsarten:[], sort:0, ...x});
+  const ARTEN = [
+    A('oTank','ort','Tank',{beschreibung:'ZKT, Lagertank, Drucktank', sort:10}), A('oSud','ort','Sudhaus',{sort:20}), A('oLinie','ort','Abfülllinie',{sort:30}), A('oLager','ort','Rohstofflager',{sort:40}),
+    A('kRoh','knoten','Rohstofflos',{config:{nummer:'R{JJ}-{NNN}', einheit:'kg'}, sort:10}), A('kSud','knoten','Sud',{config:{nummer:'S{JJ}-{NNN}', einheit:'hl'}, sort:20}),
+    A('kTank','knoten','Tankinhalt',{config:{nummer:'{ORT}-{JJ}{MM}{TT}', einheit:'hl'}, sort:30}), A('kAbf','knoten','Abfüllung',{config:{nummer:'A{JJ}{MM}{TT}-{NN}', einheit:'hl', tagescharge:true}, sort:40}),
+    A('eRoh','ereignis','Rohstoff annehmen',{beschreibung:'Lieferschein prüfen, Charge abschreiben, Ware ansehen.', config:{wirkung:'neu', knoten_art:'kRoh'}, ortsarten:['oLager'], sort:10, felder:[
+      {key:'rohstoff', label:'Rohstoff', typ:'auswahl', optionen:['Malz','Hopfen','Hefe','Zucker','CO₂','Sonstiges'], pflicht:true}, {key:'lieferant', label:'Lieferant', typ:'text', pflicht:true},
+      {key:'lieferant_charge', label:'Charge laut Lieferschein', typ:'text', pflicht:true}, {key:'menge', label:'Menge', typ:'zahl', einheit:'kg'},
+      {key:'sicht', label:'Ware in Ordnung (Sicht, Geruch, Verpackung)', typ:'janein', alarm:true}]}),
+    A('eSud','ereignis','Sud anlegen',{beschreibung:'Neuen Sud mit Sorte und Menge anlegen.', config:{wirkung:'neu', knoten_art:'kSud'}, ortsarten:['oSud'], sort:20, felder:[
+      {key:'sorte', label:'Sorte', typ:'auswahl', optionen:['Hell','Weißbier','Pils','Export','Dunkel'], pflicht:true}, {key:'menge', label:'Ausschlagmenge', typ:'zahl', einheit:'hl', pflicht:true},
+      {key:'stammwuerze', label:'Stammwürze', typ:'zahl', einheit:'°P'}, {key:'maische_ph', label:'Maische-pH', typ:'zahl', max:5.6, alarm:true}]}),
+    A('eVerw','ereignis','Rohstoff verwenden',{beschreibung:'Welches Rohstofflos geht in die Charge an diesem Ort?', config:{wirkung:'zufuehren'}, ortsarten:['oSud','oTank'], sort:30, felder:[
+      {key:'quelle', label:'Rohstofflos', typ:'knoten', filter:'kRoh', pflicht:true}, {key:'menge', label:'Menge', typ:'zahl', einheit:'kg'}]}),
+    A('eUml','ereignis','Umlagern',{beschreibung:'Anstellen, Schlauchen, Filtrieren: Inhalt in einen anderen Tank bringen. Ist im Zieltank schon Bier, wird es zusammengeführt.', config:{wirkung:'umlagern', knoten_art:'kTank'}, ortsarten:['oSud','oTank'], sort:40, felder:[
+      {key:'ziel_ort', label:'Ziel', typ:'ort', filter:'oTank', pflicht:true}, {key:'menge', label:'Menge', typ:'zahl', einheit:'hl', pflicht:true}, {key:'quelle_leer', label:'Quelle ist danach leer', typ:'janein'}]}),
+    A('eAbf','ereignis','Abfüllen',{beschreibung:'Aus dem Drucktank auf die Abfülllinie.', config:{wirkung:'umlagern', knoten_art:'kAbf'}, ortsarten:['oTank'], sort:50, felder:[
+      {key:'ziel_ort', label:'Linie', typ:'ort', filter:'oLinie', pflicht:true}, {key:'menge', label:'Menge', typ:'zahl', einheit:'hl', pflicht:true}, {key:'quelle_leer', label:'Tank ist danach leer', typ:'janein'}]}),
+    A('eSpi','ereignis','Spindeln',{beschreibung:'Extrakt und Temperatur der Charge im Tank.', config:{wirkung:'erfassen'}, ortsarten:['oTank'], sort:60, felder:[
+      {key:'extrakt', label:'Extrakt', typ:'zahl', einheit:'°P', pflicht:true}, {key:'temperatur', label:'Temperatur', typ:'zahl', einheit:'°C'}]}),
+    A('eLeer','ereignis','Tank leer',{beschreibung:'Charge an diesem Ort abschließen.', config:{wirkung:'abschliessen'}, ortsarten:['oTank','oLinie'], sort:70}),
+  ];
+  const ORTE = {lager:{art_id:'oLager', kurz:'RL'}, sud:{art_id:'oSud', kurz:'SH'}, gaer:{art_id:'oTank', kurz:'ZKT3'}, zkt4:{art_id:'oTank', kurz:'ZKT4'}, dt2:{art_id:'oTank', kurz:'DT2'}, fueller:{art_id:'oLinie', kurz:'FL'}};
+  const tg = (d, h = 8) => { const x = heute0(); x.setDate(x.getDate() - d); x.setHours(h, 0, 0, 0); return x.toISOString(); };
+  const K = (id, art_id, nummer, ort_id, menge, einheit, von, bis, daten = {}) => ({id, art_id, nummer, ort_id, menge, einheit, von, bis, status:bis ? 'abgeschlossen' : 'aktiv', daten, erstellt_von:'u5'});
+  const KN = [
+    K('n12','kRoh','R26-012','lager',2000,'kg',tg(20),null,{rohstoff:'Malz', lieferant:'Mälzerei Beispiel', lieferant_charge:'M-4471'}),
+    K('n13','kRoh','R26-013','lager',25,'kg',tg(20),null,{rohstoff:'Hopfen', lieferant:'Hopfenhandel Beispiel', lieferant_charge:'H-2026-07'}),
+    K('n14','kRoh','R26-014','lager',50,'kg',tg(16),null,{rohstoff:'Hefe', lieferant:'Doemens', lieferant_charge:'W34/70-G4'}),
+    K('n38','kSud','S26-038','sud',80,'hl',tg(15),tg(15,16),{sorte:'Hell'}),
+    K('nz4','kTank','ZKT4-' + nummerNach('{JJ}{MM}{TT}', null, tg(15), 0),'zkt4',80,'hl',tg(15,16),tg(3),{sorte:'Hell'}),
+    K('nd2','kTank','DT2-' + nummerNach('{JJ}{MM}{TT}', null, tg(3), 0),'dt2',76,'hl',tg(3),null,{sorte:'Hell'}),
+    K('na1','kAbf','A' + nummerNach('{JJ}{MM}{TT}', null, tg(1), 0) + '-01','fueller',40,'hl',tg(1,7),tg(1,23),{sorte:'Hell'}),
+    K('n41','kSud','S26-041','sud',80,'hl',tg(8),tg(8,14),{sorte:'Hell'}),
+    K('n42','kSud','S26-042','sud',80,'hl',tg(8,15),tg(8,20),{sorte:'Hell'}),
+    K('nz3','kTank','ZKT3-' + nummerNach('{JJ}{MM}{TT}', null, tg(8), 0),'gaer',160,'hl',tg(8,14),null,{sorte:'Hell'}),
+  ];
+  const KA = [['n12','n38'],['n13','n38'],['n38','nz4'],['n14','nz4'],['nz4','nd2'],['nd2','na1'],['n12','n41'],['n13','n41'],['n12','n42'],['n13','n42'],['n41','nz3'],['n42','nz3'],['n14','nz3']]
+    .map(([a, b], i) => ({id:'ka' + i, von_knoten:a, nach_knoten:b, menge:null, zeitpunkt:KN.find(k => k.id === b).von}));
+  const EV = [{id:'ev1', art_id:'eSpi', ort_id:'gaer', knoten_id:'nz3', daten:{extrakt:4.6, temperatur:9.5}, user_id:'u5', zeitpunkt:tg(1,10), art_version:1}];
+  const eAlt = {id:uid(), checkpunkt_id:'c4', station_id:'fueller', user_id:'u1', erfasst_at:tg(1,9), erfasst_lokal:tg(1,9), cp_version:1, wert_num:0.07, status:'warn'};
+  const eSt1 = {id:uid(), checkpunkt_id:'c13', station_id:'gaer', user_id:'u5', erfasst_at:tg(8,15), erfasst_lokal:tg(8,15), cp_version:1, wert_text:'P-ST1-0812', status:'ok'};
   return {
-    bereiche:[B('b1','Wasser',20), B('b2','Gärkeller',40), B('b3','Füllerei',70), B('b4','Labor',90)],
-    stationen:[St('osmose','b1','Wasseraufbereitung Osmose','EUWA-Anlage, Durchflussmesser an der Wand',10), St('gaer','b2','Gärkeller ZKT','',10), St('rme','b3','Flaschenwaschmaschine (RME)','',10), St('fueller','b3','Füller','',20), St('etima','b3','Etikettierer','',30)],
+    bereiche:[B('b7','Rohstoffe',10), B('b1','Wasser',20), B('b5','Sudhaus',30), B('b2','Gärkeller',40), B('b6','Lagerkeller',50), B('b3','Füllerei',70), B('b4','Labor',90)],
+    stationen:[St('lager','b7','Rohstofflager','Malz, Hopfen, Hefe',10), St('osmose','b1','Wasseraufbereitung Osmose','EUWA-Anlage, Durchflussmesser an der Wand',10), St('sud','b5','Sudhaus','',10),
+      St('gaer','b2','ZKT 3','',10), St('zkt4','b2','ZKT 4','',20), St('dt2','b6','DT 2','Drucktank',10),
+      St('rme','b3','Flaschenwaschmaschine (RME)','',10), St('fueller','b3','Füller','Abfülllinie Flasche',20), St('etima','b3','Etikettierer','',30)].map(x => ({...x, ...ORTE[x.id]})),
+    arten:ARTEN, knoten:KN, kanten:KA, ereignisse:EV, zaehler:{['kSud:' + new Date().getFullYear()]:42, ['kRoh:' + new Date().getFullYear()]:14},
     checkpunkte:cps,
     mitglieder:[
       {user_id:'u1', name:'Franz F.', kuerzel:'FF', pin:'111111', rolle:'mitarbeiter', bereich_id:'b3', aktiv:true},
       {user_id:'u5', name:'Rico', kuerzel:'RI', pin:'444444', rolle:'mitarbeiter', bereich_id:'b2', aktiv:true},
       {user_id:'u2', name:'Chef', kuerzel:'CH', pin:'222222', rolle:'chef', aktiv:true},
       {user_id:'u3', name:'Uli', kuerzel:'UL', pin:'333333', rolle:'admin', aktiv:true}],
-    eintraege:[e3],
+    eintraege:[e3, eAlt, eSt1],
     abweichungen:[{id:uid(), eintrag_id:e3.id, checkpunkt_id:'c9', station_id:'osmose', text:'Störmeldung Vorfilter, Technik informiert.', gemeldet_von:'u5', gemeldet_at:e3.erfasst_at, status:'offen'}],
     produktionstage:[], fotos:{},
   };
@@ -504,8 +568,8 @@ function demoSeed(){
 
 /* ---------- Zustand & Laden ---------- */
 let db;
-const S = {me:null, uid:null, view:'aufgaben', bereich:undefined, sid:null, ziel:null, liste:null, form:null, zurueck:null,
-  bereiche:[], stationen:[], checkpunkte:[], mitglieder:[], latest:{}, heute:[], abw:[], prod:[], pending:{}};
+const S = {me:null, uid:null, view:'aufgaben', bereich:undefined, sid:null, ziel:null, liste:null, form:null, zurueck:null, akteId:null, akte:null,
+  bereiche:[], stationen:[], checkpunkte:[], mitglieder:[], latest:{}, heute:[], abw:[], prod:[], pending:{}, arten:[], knoten:[], kanten:[], ereignisse:[]};
 const aktiv = a => a.filter(x => x.aktiv !== false);
 const sortiert = a => [...a].sort((x, y) => ((x.sort ?? 0) - (y.sort ?? 0)) || String(x.name).localeCompare(String(y.name)));
 const cpsVon = sid => sortiert(aktiv(S.checkpunkte).filter(c => c.station_id === sid));
@@ -518,25 +582,32 @@ const wertText = (cp, e) => cp.typ === 'zahl' ? `${fmt(e.wert_num)} ${cp.einheit
 async function laden(){
   try {
     if (!online()) throw netzFehler();
-    const [b, s, c, m, l, h, a, p] = await Promise.all([
+    const vor60 = new Date(Date.now() - 60 * 864e5).toISOString();
+    const [b, s, c, m, l, h, a, p, ar, kn, ka, ev] = await Promise.all([
       db.list('bereiche'), db.list('stationen'), db.list('checkpunkte'), db.list('mitglieder'), db.latest(),
       db.list('eintraege', {gte:{erfasst_lokal:heute0().toISOString()}, order:['erfasst_lokal', false], limit:500}),
       db.list('abweichungen', {order:['gemeldet_at', false], limit:100}),
       db.list('produktionstage', {gte:{datum:isoTag(new Date())}}),
+      db.list('arten'), db.list('knoten'), db.list('kanten'),
+      db.list('ereignisse', {gte:{zeitpunkt:vor60}, order:['zeitpunkt', false], limit:2000}),
     ]);
-    Object.assign(S, {bereiche:sortiert(b), stationen:s, checkpunkte:c, mitglieder:m, heute:h, abw:a, prod:p, stand:new Date().toISOString(), alt:false});
+    Object.assign(S, {bereiche:sortiert(b), stationen:s, checkpunkte:c, mitglieder:m, heute:h, abw:a, prod:p, arten:ar, knoten:kn, kanten:ka, ereignisse:ev, stand:new Date().toISOString(), alt:false});
     S.latest = Object.fromEntries(l.map(e => [e.checkpunkt_id, e]));
-    ls.set('qm-snap-' + S.uid, {me:S.me, bereiche:S.bereiche, stationen:s, checkpunkte:c, mitglieder:m, latest:l, heute:h, abw:a, prod:p, stand:S.stand});
+    ls.set('qm-snap-' + S.uid, {me:S.me, bereiche:S.bereiche, stationen:s, checkpunkte:c, mitglieder:m, latest:l, heute:h, abw:a, prod:p, arten:ar, knoten:kn, kanten:ka, ereignisse:ev, stand:S.stand});
   } catch(e){
     if (!isNetErr(e)) throw e;
     const z = ls.get('qm-snap-' + S.uid);
     if (!z) throw new Error('Keine Verbindung und noch keine gespeicherten Daten. Bitte die App einmal mit Netz öffnen.');
     Object.assign(S, {bereiche:z.bereiche, stationen:z.stationen, checkpunkte:z.checkpunkte, mitglieder:z.mitglieder, abw:z.abw, stand:z.stand, alt:true,
+      arten:z.arten || [], knoten:z.knoten || [], kanten:z.kanten || [], ereignisse:z.ereignisse || [],
       prod:(z.prod || []).filter(p => p.datum >= isoTag(new Date()))});
     S.latest = Object.fromEntries(z.latest.map(e => [e.checkpunkt_id, e]));
     S.heute = z.heute.filter(e => new Date(zp(e)) >= heute0());
   }
-  for (const it of await korb.all()) einpflegen(it.table, it.anzeige || it.row, true);
+  for (const it of await korb.all()){
+    if (it.op === 'update'){ const x = (S[it.table] || []).find(y => y.id === it.id); if (x) Object.assign(x, it.patch, {wartet:true}); }
+    else einpflegen(it.table, it.anzeige || it.row, true);
+  }
 }
 
 /* ---------- Anmeldung ---------- */
@@ -635,6 +706,7 @@ function vStation(){
   }
   return `<button class="back" data-a="go" data-v="aufgaben">‹ Aufgaben</button>
   <div class="h"><div><h2>${esc(s.name)}</h2><div class="sub">${esc(bereichName(s.bereich_id))}${s.beschreibung ? ' · ' + esc(s.beschreibung) : ''}</div></div></div>
+  ${ortKopf(s)}
   ${offen.map(cpKarte).join('') || (fertig.length ? '<div class="done-all">Hier ist alles erledigt</div>' : '')}
   ${bedarf.length ? `<div class="sec-t">Bei Bedarf</div>${bedarf.map(cpKarte).join('')}` : ''}
   ${fertig.length ? `<details class="fold" ${offen.length ? '' : 'open'}><summary>Erledigt oder später (${fertig.length})</summary>${fertig.map(cpKarte).join('')}</details>` : ''}
@@ -701,6 +773,7 @@ function abwHTML(a){
 const LISTEN = {
   bereiche:{titel:'Bereiche', eins:'Bereich'}, stationen:{titel:'Stationen', eins:'Station'},
   pruefungen:{titel:'Prüfungen', eins:'Prüfung'}, mitarbeiter:{titel:'Mitarbeiter', eins:'Mitarbeiter'},
+  arten:{titel:'Arten & Abläufe', eins:'Art'},
 };
 function vVerw(){
   const t = (k, n, s) => `<button class="tile" data-a="liste" data-k="${k}"><b>${LISTEN[k].titel}</b><em>${n}</em><span>${s}</span></button>`;
@@ -711,6 +784,7 @@ function vVerw(){
     ${t('stationen', aktiv(S.stationen).length, 'Orte mit QR-Code')}
     ${t('pruefungen', aktiv(S.checkpunkte).length, 'Werte, Grenzen, Zeiten')}
     ${t('mitarbeiter', am.length, 'Kürzel, PIN, Rolle')}
+    ${t('arten', aktiv(S.arten).length, 'Tanks, Chargen, Abläufe mit Formular')}
   </div>
   <button class="btn ghost" style="width:100%;margin-top:12px" data-a="qr-alle">Alle QR-Codes drucken</button>
   <p class="hint" style="margin-top:12px">Reihenfolge: Bereich anlegen → Station im Bereich → Prüfungen an der Station → QR-Code drucken und an die Station kleben.</p>`;
@@ -724,6 +798,7 @@ function vListe(){
     extra = `<div class="bsel"><span class="sub">Station</span><select id="fst"><option value="">Alle Stationen</option>${sortiert(S.stationen).map(s => `<option value="${esc(s.id)}" ${f === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></div>`;
     rows = sortiert(S.stationen).filter(s => !f || s.id === f).map(s => { const cs = sortiert(S.checkpunkte.filter(c => c.station_id === s.id)); return cs.length ? `<div class="sub" style="margin:12px 2px 2px;font-weight:600">${esc(s.name)}</div>` + cs.map(c => `<button class="lrow ${c.aktiv === false ? 'off' : ''}" data-a="edit" data-id="${esc(c.id)}" data-such="${esc((c.name + ' ' + s.name).toLowerCase())}"><span><span class="n">${esc(c.name)}</span><br><span class="sub">${esc(TYP[c.typ])} · ${esc(planText(c))}</span></span><span class="sub">›</span></button>`).join('') : ''; }).join('');
   }
+  if (k === 'arten') rows = artenListe();
   if (k === 'mitarbeiter') rows = [...S.mitglieder].sort((a, b) => (a.aktiv === false) - (b.aktiv === false) || a.name.localeCompare(b.name)).map(m => `<button class="lrow ${m.aktiv === false ? 'off' : ''}" data-a="edit" data-id="${esc(m.user_id)}" data-such="${esc((m.name + ' ' + m.kuerzel).toLowerCase())}"><span><span class="n">${esc(m.name)}</span> <span class="sub">${esc(m.kuerzel)}</span></span><span class="sub">${esc(ROLLE[m.rolle])}${m.bereich_id ? ' · ' + esc(bereichName(m.bereich_id)) : ''} ›</span></button>`).join('');
   return `<button class="back" data-a="go" data-v="verw">‹ Verwaltung</button>
   <div class="h"><h2>${L.titel}</h2><button class="btn" data-a="neu">+ ${L.eins}</button></div>
@@ -733,6 +808,7 @@ function vListe(){
 const opt = (v, t, sel) => `<option value="${esc(v)}" ${sel ? 'selected' : ''}>${esc(t)}</option>`;
 function vForm(){
   const {k, id} = S.form, zur = `<button class="back" data-a="formzurueck">‹ Zurück</button>`;
+  if (k === 'arten') return artForm();
   if (k === 'bereiche'){
     const b = S.bereiche.find(x => x.id === id) || {aktiv:true, sort:(S.bereiche.length + 1) * 10};
     return `${zur}<div class="h"><h2>${id ? esc(b.name) : 'Neuer Bereich'}</h2></div>
@@ -750,6 +826,8 @@ function vForm(){
     <div class="f2"><label>Bereich<select name="bereich_id">${aktiv(S.bereiche).map(b => opt(b.id, b.name, s.bereich_id === b.id)).join('')}</select></label>
     <label>Reihenfolge<input name="sort" inputmode="numeric" value="${esc(s.sort)}"></label></div>
     <label>Beschreibung<textarea name="beschreibung" rows="2" placeholder="Wo steht sie, was ist zu beachten?">${esc(s.beschreibung)}</textarea></label>
+    <div class="f2"><label>Ortsart<select name="art_id">${opt('', 'keine (nur Prüfungen)', !s.art_id)}${artenK('ort').map(a => opt(a.id, a.name, s.art_id === a.id)).join('')}</select></label>
+    <label>Kürzel für Chargennummern<input name="kurz" value="${esc(s.kurz)}" placeholder="z. B. ZKT3" maxlength="12"></label></div>
     <label class="cb"><input type="checkbox" name="aktiv" ${s.aktiv !== false ? 'checked' : ''}> aktiv</label></fieldset>
     <div class="savebar"><button class="btn grow">${id ? 'Speichern' : 'Station anlegen'}</button>${id ? `<button type="button" class="btn ghost" data-a="qr" data-id="${esc(id)}">QR-Code</button>` : ''}</div></form>
     ${id ? `<div class="h" style="margin-top:12px"><h2 style="font-size:24px">Prüfungen hier</h2><button class="btn sm" data-a="neu-pruef">+ Prüfung</button></div>
@@ -860,24 +938,376 @@ function pruefAusForm(f){
   return row;
 }
 
+/* =====================================================================
+   KERN v3: Arten, Orte, Chargen-Netz, Abläufe (Ereignisse), Akte
+   ===================================================================== */
+const KLASSE = {ort:'Ortsarten', knoten:'Chargenarten', ereignis:'Abläufe'}, KLASSE1 = {ort:'Ortsart', knoten:'Chargenart', ereignis:'Ablauf'};
+const WIRKUNG = {
+  erfassen:'Nur erfassen – hängt an der Charge am Ort',
+  neu:'Neue Charge am Ort anlegen',
+  zufuehren:'Andere Charge zuführen (z. B. Rohstoff, Hefe)',
+  umlagern:'Inhalt an einen anderen Ort bringen (zusammenführen, wenn dort schon etwas ist)',
+  abschliessen:'Charge am Ort abschließen (z. B. Tank leer)',
+};
+const FTYP = {zahl:'Zahl', text:'Text', auswahl:'Auswahl', janein:'Ja / Nein', datum:'Datum', ort:'Ort wählen', knoten:'Charge wählen'};
+const SONDER = {ziel_ort:'Ziel', menge:'Menge', quelle:'Quelle', quelle_leer:'Quelle danach leer'};
+const artVon = id => S.arten.find(a => a.id === id);
+const artenK = k => sortiert(aktiv(S.arten).filter(a => a.klasse === k));
+const knotenName = k => !k ? '' : `${k.nummer || 'Nr. folgt'}${k.daten?.sorte ? ' · ' + k.daten.sorte : ''}`;
+const kurzZeit = iso => gleicherTag(iso, new Date()) ? new Date(iso).toLocaleTimeString('de-DE', {hour:'2-digit', minute:'2-digit'}) : `${new Date(iso).toLocaleDateString('de-DE', {day:'2-digit', month:'2-digit'})}<br>${new Date(iso).toLocaleTimeString('de-DE', {hour:'2-digit', minute:'2-digit'})}`;
+const tageSeit = iso => Math.floor((heute0() - new Date(new Date(iso).toDateString())) / 864e5);
+const mengeText = k => k.menge != null ? `${fmt(k.menge)} ${k.einheit || ''}`.trim() : '';
+function nummerNach(muster, ort, von, n){
+  const d = new Date(von);
+  return String(muster || '{NNN}').replaceAll('{JJJJ}', d.getFullYear()).replaceAll('{JJ}', String(d.getFullYear()).slice(2))
+    .replaceAll('{MM}', pad(d.getMonth() + 1)).replaceAll('{TT}', pad(d.getDate())).replaceAll('{NNN}', String(n).padStart(3, '0'))
+    .replaceAll('{NN}', pad(n)).replaceAll('{ORT}', ort ? (ort.kurz || String(ort.name).replace(/[^A-Za-z0-9]/g, '')) : '');
+}
+/* Aktive Chargen an einem Ort, neueste zuerst. Tageschargen zählen nur am selben Tag. */
+function inhalt(ortId){
+  return S.knoten.filter(k => k.ort_id === ortId && k.status === 'aktiv' && !(artVon(k.art_id)?.config?.tagescharge && !gleicherTag(k.von, new Date())))
+    .sort((a, b) => a.von < b.von ? 1 : -1);
+}
+/* Netz durchlaufen: 'zurueck' = Herkunft, 'vor' = Verbleib */
+function netzJS(id, richtung){
+  const seen = new Map(), q = [[id, 0]];
+  while (q.length){
+    const [k, d] = q.shift(); if (seen.has(k) || d > 50) continue; seen.set(k, d);
+    for (const e of S.kanten){
+      if (richtung === 'zurueck' && e.nach_knoten === k) q.push([e.von_knoten, d + 1]);
+      if (richtung === 'vor' && e.von_knoten === k) q.push([e.nach_knoten, d + 1]);
+    }
+  }
+  seen.delete(id);
+  return [...seen].map(([k, d]) => ({k:S.knoten.find(x => x.id === k), d})).filter(x => x.k).sort((a, b) => a.d - b.d);
+}
+const fenster = k => [new Date(k.von), k.bis ? new Date(k.bis) : new Date()];
+
+/* Was ein Ablauf am Netz bewirkt – wird lokal geplant, damit es auch offline geht */
+function wirkungPlanen(art, ort, daten, zeit){
+  const cfg = art.config || {}, plan = {knoten:[], kanten:[], upd:[]};
+  const hier = inhalt(ort.id)[0] || null; let bezug = hier;
+  const neuK = (ortId, menge, extra) => {
+    const kArt = artVon(cfg.knoten_art);
+    if (!kArt) throw new Error('Für diesen Ablauf ist keine Chargenart eingestellt (Verwaltung → Arten & Abläufe).');
+    const k = {id:uid(), art_id:kArt.id, ort_id:ortId, menge:menge ?? null, einheit:kArt.config?.einheit || null, status:'aktiv', von:zeit, daten:extra || {}};
+    plan.knoten.push(k); return k;
+  };
+  const alteTageschargen = ortId => S.knoten.filter(k => k.ort_id === ortId && k.status === 'aktiv' && artVon(k.art_id)?.config?.tagescharge && !gleicherTag(k.von, new Date()))
+    .forEach(k => plan.upd.push({id:k.id, patch:{status:'abgeschlossen', bis:tagEnde(k.von).toISOString()}}));
+  const stamm = () => Object.fromEntries(Object.entries(daten).filter(([k]) => !(k in SONDER)));
+  const w = cfg.wirkung || 'erfassen';
+  if (w === 'neu'){ alteTageschargen(ort.id); bezug = neuK(ort.id, daten.menge, stamm()); }
+  if (w === 'zufuehren'){
+    if (!hier) throw new Error('An diesem Ort ist gerade keine Charge.');
+    if (!daten.quelle) throw new Error('Bitte die zugeführte Charge wählen.');
+    plan.kanten.push({id:uid(), von_knoten:daten.quelle, nach_knoten:hier.id, menge:daten.menge ?? null, zeitpunkt:zeit});
+  }
+  if (w === 'umlagern'){
+    if (!hier) throw new Error('An diesem Ort ist gerade keine Charge, die weitergehen kann.');
+    const ziel = S.stationen.find(s => s.id === daten.ziel_ort);
+    if (!ziel) throw new Error('Bitte ein Ziel wählen.');
+    if (ziel.id === ort.id) throw new Error('Das Ziel ist derselbe Ort.');
+    alteTageschargen(ziel.id);
+    let t = inhalt(ziel.id)[0];
+    if (!t) t = neuK(ziel.id, daten.menge, {sorte:hier.daten?.sorte});
+    else {
+      const patch = {}, s1 = t.daten?.sorte, s2 = hier.daten?.sorte;
+      if (daten.menge != null) patch.menge = (+t.menge || 0) + daten.menge;
+      if (s2 && s1 !== s2 && !String(s1 || '').split(' + ').includes(s2)) patch.daten = {...t.daten, sorte:s1 ? s1 + ' + ' + s2 : s2};
+      if (Object.keys(patch).length) plan.upd.push({id:t.id, patch});
+    }
+    plan.kanten.push({id:uid(), von_knoten:hier.id, nach_knoten:t.id, menge:daten.menge ?? null, zeitpunkt:zeit});
+    if (daten.quelle_leer) plan.upd.push({id:hier.id, patch:{status:'abgeschlossen', bis:zeit}});
+  }
+  if (w === 'abschliessen'){
+    if (!hier) throw new Error('An diesem Ort ist gerade keine Charge.');
+    plan.upd.push({id:hier.id, patch:{status:'abgeschlossen', bis:zeit}});
+  }
+  return {plan, bezug};
+}
+/* Felder, die eine Abweichung auslösen */
+function alarmFelder(art, d){
+  return (art.felder || []).filter(f =>
+    (f.alarm && f.typ === 'janein' && !d[f.key]) ||
+    (f.alarm && f.typ === 'zahl' && d[f.key] != null && ((f.min != null && d[f.key] < f.min) || (f.max != null && d[f.key] > f.max))) ||
+    (f.typ === 'auswahl' && (f.optionen || []).includes('!' + d[f.key])));
+}
+async function ereignisSpeichern(art, ort, daten, foto, kommentar){
+  const zeit = new Date().toISOString(), id = uid();
+  const alarm = alarmFelder(art, daten);
+  if (alarm.length && !kommentar) throw new Error('Nicht in Ordnung: ' + alarm.map(f => f.label).join(', ') + '. Bitte unter Bemerkung kurz beschreiben.');
+  const {plan, bezug} = wirkungPlanen(art, ort, daten, zeit);
+  const pfad = foto ? fotoPfad(id, new Date()) : null;
+  for (const k of plan.knoten) await inKorb('knoten', k, null, {...k, erstellt_von:S.uid});
+  const ev = {id, art_id:art.id, ort_id:ort.id, knoten_id:bezug?.id || null, daten, kommentar:kommentar || null, foto_pfad:pfad, zeitpunkt:zeit};
+  await inKorb('ereignisse', ev, foto, {...ev, user_id:S.uid});
+  for (const k of plan.kanten) await inKorb('kanten', {...k, ereignis_id:id}, null, k);
+  for (const u of plan.upd) await korbUpdate('knoten', u.id, u.patch);
+  if (alarm.length){
+    const a = {id:uid(), station_id:ort.id, text:`${art.name}: ${alarm.map(f => f.label).join(', ')} – ${kommentar}`, foto_pfad:pfad};
+    await inKorb('abweichungen', a, null, {...a, gemeldet_von:S.uid, gemeldet_at:zeit, status:'offen'});
+  }
+  const neu = plan.knoten.find(k => k.ort_id === ort.id) || plan.knoten[0];
+  toast(!online() ? 'Offline gespeichert – wird übertragen' : alarm.length ? 'Gespeichert, Abweichung gemeldet' : neu ? 'Gespeichert – neue Charge angelegt' : 'Gespeichert ✓');
+  render(); sync();
+}
+async function korbUpdate(table, id, patch){
+  await korb.put({key:korb.key(), table, op:'update', id, patch});
+  const r = S[table].find(x => x.id === id); if (r) Object.assign(r, patch, {wartet:true});
+  netz();
+}
+
+/* ---------- Ort: Inhalt und Abläufe ---------- */
+function ortKopf(s){
+  if (!s.art_id) return '';
+  const inh = inhalt(s.id);
+  const abl = artenK('ereignis').filter(a => a.status === 'frei' && (a.ortsarten || []).includes(s.art_id));
+  return `<div class="card ortk"><div class="sub" style="font-weight:600">${esc(artVon(s.art_id)?.name || 'Ort')} · jetzt hier</div>
+  ${inh.length ? inh.map(k => `<button class="lrow" data-a="akte" data-id="${esc(k.id)}"><span><span class="n">${esc(knotenName(k))}</span><br>
+    <span class="sub">${esc(artVon(k.art_id)?.name || '')}${mengeText(k) ? ' · ' + esc(mengeText(k)) : ''} · Tag ${tageSeit(k.von) + 1}${k.wartet ? ' · wartet auf Übertragung' : ''}</span></span><span class="sub">Akte ›</span></button>`).join('')
+  : '<p class="sub" style="margin:6px 0">leer</p>'}
+  ${abl.length ? `<div class="aktionen">${abl.map(a => `<button class="btn sm" data-a="ereignis" data-id="${esc(a.id)}">${esc(a.name)}</button>`).join('')}</div>` : ''}</div>`;
+}
+function feldHTML(f, ort){
+  const n = `name="${esc(f.key)}" ${f.pflicht ? 'required' : ''}`;
+  const L = `${esc(f.label)}${f.einheit ? ` (${esc(f.einheit)})` : ''}${f.pflicht ? ' *' : ''}`;
+  if (f.typ === 'zahl') return `<label>${L}<input ${n} inputmode="decimal" ${f.min != null || f.max != null ? `placeholder="${esc(spanne(f.min, f.max, f.einheit))}"` : ''}></label>`;
+  if (f.typ === 'auswahl') return `<label>${L}<select ${n}><option value="">Bitte wählen</option>${(f.optionen || []).map(o => `<option value="${esc(optText(o))}">${esc(optText(o))}</option>`).join('')}</select></label>`;
+  if (f.typ === 'janein') return `<label class="cb"><input type="checkbox" name="${esc(f.key)}"> ${esc(f.label)}</label>`;
+  if (f.typ === 'datum') return `<label>${L}<input type="date" ${n}></label>`;
+  if (f.typ === 'ort'){
+    const os = sortiert(aktiv(S.stationen)).filter(s => s.id !== ort?.id && (!f.filter || s.art_id === f.filter));
+    return `<label>${L}<select ${n}><option value="">Bitte wählen</option>${os.map(s => { const i = inhalt(s.id)[0]; return `<option value="${esc(s.id)}">${esc(s.name)} – ${i ? 'belegt: ' + esc(knotenName(i)) : 'leer'}</option>`; }).join('')}</select></label>`;
+  }
+  if (f.typ === 'knoten'){
+    const ks = S.knoten.filter(k => k.status === 'aktiv' && (!f.filter || k.art_id === f.filter)).sort((a, b) => a.von < b.von ? 1 : -1);
+    return `<label>${L}<select ${n}><option value="">Bitte wählen</option>${ks.map(k => `<option value="${esc(k.id)}">${esc(knotenName(k))} · ${esc(k.daten?.rohstoff || artVon(k.art_id)?.name || '')} · ${esc(stationName(k.ort_id))}</option>`).join('')}</select></label>`;
+  }
+  return `<label>${L}<input ${n}></label>`;
+}
+function feldWerte(art, form){
+  const F = new FormData(form), d = {};
+  for (const f of art.felder || []){
+    const v = F.get(f.key);
+    if (f.typ === 'zahl'){ const x = num(v); if (x != null) d[f.key] = x; else if (f.pflicht) throw new Error(`${f.label} fehlt`); }
+    else if (f.typ === 'janein') d[f.key] = v === 'on';
+    else if (v && String(v).trim()) d[f.key] = String(v).trim();
+    else if (f.pflicht) throw new Error(`${f.label} fehlt`);
+  }
+  return d;
+}
+function ereignisBlatt(art, ort, vorschau){
+  const inh = ort ? inhalt(ort.id)[0] : null; let foto = null;
+  blatt(`<h3>${esc(art.name)}</h3><p class="sub">${vorschau ? 'Vorschau – so sieht es der Mitarbeiter' : esc(ort.name) + (inh ? ' · ' + esc(knotenName(inh)) : '')}</p>
+  ${art.beschreibung ? `<p class="hint">${esc(art.beschreibung)}</p>` : ''}
+  <form class="f" id="ef">${(art.felder || []).map(f => feldHTML(f, ort)).join('')}
+  <label>Bemerkung<input name="_kommentar" placeholder="optional"></label>
+  <button type="button" class="btn ghost" data-b="efoto">+ Foto</button>
+  <div class="row"><button type="button" class="btn ghost" data-b="zu">${vorschau ? 'Schließen' : 'Abbrechen'}</button>${vorschau ? '' : '<button class="btn grow">Speichern</button>'}</div></form>`);
+  shb.onclick = async e => { const b = e.target.closest('[data-b=efoto]'); if (b){ const f = await fotoWaehlen(); if (f){ foto = f; b.textContent = 'Foto ✓'; } } };
+  $('#ef').onsubmit = async e => {
+    e.preventDefault(); if (vorschau) return;
+    const btn = e.target.querySelector('.btn.grow'); btn.disabled = true;
+    try { await ereignisSpeichern(art, ort, feldWerte(art, e.target), foto, String(new FormData(e.target).get('_kommentar') || '').trim()); zu(); }
+    catch(err){ btn.disabled = false; toast(err.message, 4500); }
+  };
+}
+
+/* ---------- Ansicht: Chargen ---------- */
+function vChargen(){
+  const ak = S.knoten.filter(k => k.status === 'aktiv' && !(artVon(k.art_id)?.config?.tagescharge && !gleicherTag(k.von, new Date())));
+  const orte = sortiert(S.stationen).filter(s => ak.some(k => k.ort_id === s.id));
+  const zu = S.knoten.filter(k => !ak.includes(k)).sort((a, b) => (b.bis || b.von) > (a.bis || a.von) ? 1 : -1).slice(0, 40);
+  const row = k => `<button class="lrow" data-a="akte" data-id="${esc(k.id)}" data-such="${esc((k.nummer + ' ' + (k.daten?.sorte || '') + ' ' + stationName(k.ort_id)).toLowerCase())}"><span><span class="n">${esc(knotenName(k))}</span><br><span class="sub">${esc(artVon(k.art_id)?.name || '')}${mengeText(k) ? ' · ' + esc(mengeText(k)) : ''}</span></span><span class="sub">${k.status === 'aktiv' ? 'Tag ' + (tageSeit(k.von) + 1) : esc(datum(k.bis || k.von))} ›</span></button>`;
+  return `<div class="h"><h2>Chargen</h2></div>
+  <input class="search" id="suche" placeholder="Nummer, Sorte oder Ort suchen …" autocomplete="off">
+  <div id="liste">
+  ${orte.map(s => `<div class="sub" style="margin:12px 2px 2px;font-weight:600">${esc(s.name)}</div><div class="card">${ak.filter(k => k.ort_id === s.id).map(row).join('')}</div>`).join('') || '<p class="empty">Gerade keine aktiven Chargen.</p>'}
+  ${zu.length ? `<details class="fold"><summary>Abgeschlossen (${zu.length})</summary><div class="card">${zu.map(row).join('')}</div></details>` : ''}
+  </div>`;
+}
+
+/* ---------- Ansicht: Akte einer Charge ---------- */
+async function akteLaden(id){
+  const k = S.knoten.find(x => x.id === id); if (!k) return;
+  const zur = netzJS(id, 'zurueck'), vor = netzJS(id, 'vor'), kette = [k, ...zur.map(x => x.k)];
+  const ein = [], abw = [];
+  for (const n of kette){
+    if (!n.ort_id) continue;
+    const [a, b] = fenster(n);
+    let e = null, ab = null;
+    try {
+      if (!online()) throw netzFehler();
+      e = await db.list('eintraege', {eq:{station_id:n.ort_id}, gte:{erfasst_lokal:a.toISOString()}, limit:500});
+      ab = await db.list('abweichungen', {eq:{station_id:n.ort_id}, gte:{gemeldet_at:a.toISOString()}, limit:200});
+    } catch(err){ if (!isNetErr(err)) throw err; e = S.heute.filter(x => x.station_id === n.ort_id); ab = S.abw.filter(x => x.station_id === n.ort_id); }
+    for (const x of S.heute) if (x.wartet && x.station_id === n.ort_id && !e.some(y => y.id === x.id)) e.push(x);
+    for (const x of S.abw) if (x.station_id === n.ort_id && !ab.some(y => y.id === x.id)) ab.push(x);
+    ein.push(...e.filter(x => { const t = new Date(zp(x)); return t >= a && t <= b; }).map(x => ({...x, _k:n})));
+    abw.push(...ab.filter(x => { const t = new Date(x.gemeldet_at); return t >= a && t <= b; }).map(x => ({...x, _k:n})));
+  }
+  const ids = new Set(kette.map(n => n.id));
+  const ev = S.ereignisse.filter(e => ids.has(e.knoten_id)).sort((a, b) => a.zeitpunkt < b.zeitpunkt ? 1 : -1);
+  S.akte = {id, zur, vor, ein:ein.sort((a, b) => zp(a) < zp(b) ? 1 : -1), abw, ev};
+  if (S.view === 'akte' && S.akteId === id) render();
+}
+function ereignisText(e){
+  const art = artVon(e.art_id) || {felder:e.art_snapshot?.felder || []}, d = e.daten || {};
+  return (art.felder || []).filter(f => d[f.key] != null && d[f.key] !== '').map(f => {
+    let v = d[f.key];
+    if (f.typ === 'ort') v = stationName(v);
+    else if (f.typ === 'knoten') v = knotenName(S.knoten.find(k => k.id === v));
+    else if (f.typ === 'janein') v = v ? 'ja' : 'nein';
+    else if (f.typ === 'zahl') v = fmt(v) + (f.einheit ? ' ' + f.einheit : '');
+    return `${f.label}: ${v}`;
+  }).join(' · ');
+}
+function vAkte(){
+  const k = S.knoten.find(x => x.id === S.akteId); if (!k) return vChargen();
+  const A = S.akte && S.akte.id === k.id ? S.akte : null;
+  const art = artVon(k.art_id);
+  const kopf = `<button class="back" data-a="go" data-v="${kann('chef') ? 'chargen' : 'aufgaben'}">‹ ${kann('chef') ? 'Chargen' : 'Aufgaben'}</button>
+  <div class="h"><div><h2>${esc(knotenName(k))}</h2><div class="sub">${esc(art?.name || '')} · ${esc(stationName(k.ort_id))}${mengeText(k) ? ' · ' + esc(mengeText(k)) : ''} · ${k.status === 'aktiv' ? `seit ${esc(datum(k.von))} (Tag ${tageSeit(k.von) + 1})` : `${esc(datum(k.von))} bis ${esc(datum(k.bis || k.von))}`}</div></div></div>`;
+  if (!A) return kopf + '<p class="empty">Akte wird zusammengestellt …</p>';
+  const rot = A.ein.filter(e => e.status === 'alarm').length + A.abw.filter(a => a.status === 'offen').length;
+  const gelb = A.ein.filter(e => e.status === 'warn').length;
+  const proben = A.ein.filter(e => S.checkpunkte.find(c => c.id === e.checkpunkt_id)?.typ === 'probe').length;
+  const sum = rot ? ['alarm', `${rot} ${rot === 1 ? 'Punkt' : 'Punkte'} nicht in Ordnung`] : gelb ? ['warn', `In Ordnung, ${gelb} ${gelb === 1 ? 'Warnung' : 'Warnungen'}`] : ['', 'Alles in Ordnung'];
+  const knRow = x => `<button class="lrow" data-a="akte" data-id="${esc(x.k.id)}" style="padding-left:${Math.min(x.d - 1, 6) * 14 + 2}px"><span><span class="n">${esc(knotenName(x.k))}</span> <span class="sub">${esc(artVon(x.k.art_id)?.name || '')} · ${esc(stationName(x.k.ort_id))}</span></span><span class="sub">${esc(datum(x.k.von))} ›</span></button>`;
+  const einRow = e => { const cp = S.checkpunkte.find(c => c.id === e.checkpunkt_id); return cp ? `<div class="feed"><span class="v">${kurzZeit(zp(e))}</span><span>${esc(cp.name)} <span class="sub">· ${esc(stationName(e.station_id))} · ${esc(kuerzel(e.user_id))}</span></span><span class="v"><span class="tag ${e.status}">${esc(wertText(cp, e))}</span></span></div>` : ''; };
+  return kopf + `<div class="sum ${sum[0]}"><h2>${esc(sum[1])}</h2><p>${A.ein.length} ${A.ein.length === 1 ? 'Prüfung' : 'Prüfungen'}${proben ? `, davon ${proben} Proben` : ''} · ${A.abw.length} ${A.abw.length === 1 ? 'Abweichung' : 'Abweichungen'} · ${A.zur.length} Vorstufen</p></div>
+  ${A.abw.length ? `<div class="sec-t">Abweichungen <small>${A.abw.length}</small></div><div class="card">${A.abw.map(abwHTML).join('')}</div>` : ''}
+  <div class="sec-t">Herkunft <small>${A.zur.length}</small></div><div class="card">${A.zur.map(knRow).join('') || '<p class="sub" style="margin:0">Keine Vorstufen erfasst.</p>'}</div>
+  <div class="sec-t">Verbleib <small>${A.vor.length}</small></div><div class="card">${A.vor.map(knRow).join('') || '<p class="sub" style="margin:0">Noch nicht weitergegangen.</p>'}</div>
+  <div class="sec-t">Abläufe <small>${A.ev.length}</small></div><div class="card">${A.ev.map(e => `<div class="feed"><span class="v">${kurzZeit(e.zeitpunkt)}</span><span><b>${esc(artVon(e.art_id)?.name || e.art_snapshot?.name || '')}</b> <span class="sub">· ${esc(stationName(e.ort_id))} · ${esc(kuerzel(e.user_id))}</span><br><span class="sub">${esc(ereignisText(e))}${e.kommentar ? ' · ' + esc(e.kommentar) : ''}</span></span><span>${e.wartet ? '<span class="tag">wartet</span>' : ''}</span></div>`).join('') || '<p class="sub" style="margin:0">Keine.</p>'}</div>
+  <div class="sec-t">Prüfungen & Proben <small>${A.ein.length}</small></div><div class="card">${A.ein.map(einRow).join('') || '<p class="sub" style="margin:0">Keine im Zeitraum.</p>'}</div>
+  <p class="hint" style="margin-top:10px">Prüfungen und Abweichungen gehören zur Charge, wenn sie an einem ihrer Orte während ihrer Zeit dort erfasst wurden – auch für alle Vorstufen.</p>`;
+}
+
+/* ---------- Verwaltung: Arten & Abläufe ---------- */
+function artenListe(){
+  return Object.entries(KLASSE).map(([kl, t]) => {
+    const as = sortiert(S.arten.filter(a => a.klasse === kl));
+    return `<div class="sub" style="margin:12px 2px 2px;font-weight:600">${t}</div>` + (as.map(a => `<button class="lrow ${a.aktiv === false ? 'off' : ''}" data-a="edit" data-id="${esc(a.id)}" data-such="${esc(a.name.toLowerCase())}"><span><span class="n">${esc(a.name)}</span>${a.status === 'entwurf' ? ' <span class="tag W">Entwurf</span>' : ''}<br><span class="sub">${esc(artInfo(a))}</span></span><span class="sub">›</span></button>`).join('') || '<p class="sub" style="margin:4px 2px">Keine.</p>');
+  }).join('');
+}
+function artInfo(a){
+  if (a.klasse === 'ort') return `${S.stationen.filter(s => s.art_id === a.id).length} ${S.stationen.filter(s => s.art_id === a.id).length === 1 ? "Station" : "Stationen"}`;
+  if (a.klasse === 'knoten') return `Nummer ${a.config?.nummer || '{NNN}'} → z. B. ${nummerNach(a.config?.nummer, S.stationen.find(s => s.art_id) || null, new Date(), 7)}${a.config?.tagescharge ? ' · je Tag' : ''}`;
+  if (a.klasse === 'ereignis') return `${(WIRKUNG[a.config?.wirkung || 'erfassen'] || '').split(' (')[0]} · ${(a.felder || []).length} Felder · an ${(a.ortsarten || []).map(id => artVon(id)?.name).filter(Boolean).join(', ') || 'keinem Ort'}`;
+  return '';
+}
+function feldZeile(f = {}){
+  const sel = (k, o, v) => `<select data-k="${k}">${Object.entries(o).map(([a, b]) => opt(a, b, v === a)).join('')}</select>`;
+  const fest = f.key in SONDER;
+  return `<div class="feldrow" data-feld>
+    <div class="f2"><label>Bezeichnung<input data-k="label" value="${esc(f.label)}" placeholder="z. B. Temperatur"></label><label>Typ${sel('typ', FTYP, f.typ || 'zahl')}</label></div>
+    <div class="f3" data-ft="zahl"><label>Einheit<input data-k="einheit" value="${esc(f.einheit)}"></label><label>Min<input data-k="min" inputmode="decimal" value="${esc(fmt(f.min))}"></label><label>Max<input data-k="max" inputmode="decimal" value="${esc(fmt(f.max))}"></label></div>
+    <label data-ft="auswahl">Möglichkeiten (eine pro Zeile, „!“ davor = nicht in Ordnung)<textarea data-k="optionen" rows="3">${esc((f.optionen || []).join('\n'))}</textarea></label>
+    <label data-ft="ort">Nur Orte der Art<select data-k="filter_ort">${opt('', 'alle Orte', !f.filter)}${artenK('ort').map(a => opt(a.id, a.name, f.filter === a.id)).join('')}</select></label>
+    <label data-ft="knoten">Nur Chargen der Art<select data-k="filter_knoten">${opt('', 'alle Chargen', !f.filter)}${artenK('knoten').map(a => opt(a.id, a.name, f.filter === a.id)).join('')}</select></label>
+    <div class="row"><label class="cb"><input type="checkbox" data-k="pflicht" ${f.pflicht ? 'checked' : ''}> Pflicht</label>
+      <label class="cb" data-ft="zahl,janein"><input type="checkbox" data-k="alarm" ${f.alarm ? 'checked' : ''}> Abweichung bei nein / außerhalb Min–Max</label>
+      <span class="grow"></span>${fest ? `<span class="tag">für „${esc(SONDER[f.key])}“</span>` : ''}
+      <button type="button" class="mini" data-a="feld-hoch" aria-label="nach oben">↑</button><button type="button" class="mini" data-a="feld-weg">Entfernen</button></div>
+    <input type="hidden" data-k="key" value="${esc(f.key || '')}">
+  </div>`;
+}
+function artForm(){
+  const id = S.form.id, a = S.arten.find(x => x.id === id) || {klasse:S.form.klasse || 'ereignis', status:'entwurf', aktiv:true, config:{wirkung:'erfassen'}, felder:[], ortsarten:[], sort:(S.arten.length + 1) * 10, ...(S.form.kopie || {})};
+  const c = a.config || {};
+  return `<button class="back" data-a="formzurueck">‹ Zurück</button>
+  <div class="h"><h2>${id ? esc(a.name) : 'Neu: ' + esc(KLASSE1[a.klasse] || '')}</h2>${id ? `<span class="tag">Version ${a.version}</span>` : ''}</div>
+  <form class="f" data-f="art" id="af">
+  <fieldset class="f"><legend>Grunddaten</legend>
+    <div class="f2"><label>Art von<select name="klasse" ${id ? 'disabled' : ''}>${Object.entries(KLASSE).map(([k, t]) => opt(k, KLASSE1[k], a.klasse === k)).join('')}</select></label>
+    <label>Status<select name="status">${opt('entwurf', 'Entwurf (nur Verwaltung)', a.status !== 'frei')}${opt('frei', 'Freigegeben', a.status === 'frei')}</select></label></div>
+    <label>Name<input name="name" value="${esc(a.name)}" required></label>
+    <label>Beschreibung / Anleitung<textarea name="beschreibung" rows="2">${esc(a.beschreibung)}</textarea></label>
+    <div class="f2"><label>Reihenfolge<input name="sort" inputmode="numeric" value="${esc(a.sort)}"></label><label class="cb" style="align-self:end"><input type="checkbox" name="aktiv" ${a.aktiv !== false ? 'checked' : ''}> aktiv</label></div>
+  </fieldset>
+  <fieldset class="f" data-kl="knoten"><legend>Chargennummer</legend>
+    <label>Muster<input name="nummer" value="${esc(c.nummer || '')}" placeholder="z. B. S{JJ}-{NNN}"></label>
+    <p class="hint">{JJ} Jahr · {MM} Monat · {TT} Tag · {NNN} laufende Nummer im Jahr · {ORT} Kürzel des Orts. Beispiel: <b id="nrbsp"></b></p>
+    <div class="f2"><label>Einheit<input name="einheit" value="${esc(c.einheit || '')}" placeholder="hl, kg"></label>
+    <label class="cb" style="align-self:end"><input type="checkbox" name="tagescharge" ${c.tagescharge ? 'checked' : ''}> neue Charge je Tag</label></div>
+  </fieldset>
+  <fieldset class="f" data-kl="ereignis"><legend>Was passiert</legend>
+    <label>Wirkung auf die Chargen<select name="wirkung">${Object.entries(WIRKUNG).map(([k, t]) => opt(k, t, (c.wirkung || 'erfassen') === k)).join('')}</select></label>
+    <label data-w="neu,umlagern">Erzeugt Charge der Art<select name="knoten_art">${opt('', '– wählen –', !c.knoten_art)}${artenK('knoten').map(x => opt(x.id, x.name, c.knoten_art === x.id)).join('')}</select></label>
+    <div><div class="sub" style="font-weight:600;margin-bottom:4px">Angeboten an Orten der Art</div><div class="wts">${artenK('ort').map(o => `<button type="button" class="wt" style="min-width:auto;padding:0 12px" data-a="oa" data-oa="${esc(o.id)}" aria-pressed="${(a.ortsarten || []).includes(o.id)}">${esc(o.name)}</button>`).join('') || '<span class="sub">Erst eine Ortsart anlegen.</span>'}</div></div>
+  </fieldset>
+  <fieldset class="f" data-kl="ereignis"><legend>Formular</legend>
+    <div id="felder">${(a.felder || []).map(feldZeile).join('')}</div>
+    <div class="row"><button type="button" class="btn ghost sm" data-a="feld-dazu">+ Feld</button><button type="button" class="btn ghost sm" data-a="vorschau">Vorschau</button></div>
+  </fieldset>
+  ${id ? '<p class="hint">Jede Änderung erhöht die Version. Bereits erfasste Abläufe behalten die damalige Fassung.</p>' : ''}
+  <div class="savebar"><button class="btn grow">${id ? 'Speichern' : 'Anlegen'}</button>${id ? '<button type="button" class="btn ghost" data-a="art-kopie">Kopieren</button>' : ''}</div></form>`;
+}
+function artFormSync(){
+  const f = $('#af'); if (!f) return;
+  const kl = f.klasse.value, w = f.wirkung?.value || 'erfassen';
+  f.querySelectorAll('[data-kl]').forEach(el => el.hidden = el.dataset.kl !== kl);
+  f.querySelectorAll('[data-w]').forEach(el => el.hidden = !el.dataset.w.split(',').includes(w));
+  f.querySelectorAll('[data-feld]').forEach(r => { const t = r.querySelector('[data-k=typ]').value; r.querySelectorAll('[data-ft]').forEach(el => el.hidden = !el.dataset.ft.split(',').includes(t)); });
+  const b = $('#nrbsp'); if (b) b.textContent = nummerNach(f.nummer.value || '{NNN}', S.stationen.find(s => s.art_id) || null, new Date(), 7);
+  if (kl === 'ereignis'){ // Felder, die die Wirkung braucht, automatisch ergänzen
+    const keys = [...f.querySelectorAll('[data-feld] [data-k=key]')].map(i => i.value);
+    const need = {umlagern:[{key:'ziel_ort', label:'Ziel', typ:'ort', pflicht:true}, {key:'menge', label:'Menge', typ:'zahl', einheit:'hl'}, {key:'quelle_leer', label:'Quelle ist danach leer', typ:'janein'}],
+      zufuehren:[{key:'quelle', label:'Zugeführte Charge', typ:'knoten', pflicht:true}], neu:[{key:'menge', label:'Menge', typ:'zahl'}]}[w] || [];
+    for (const n of need) if (!keys.includes(n.key)) $('#felder').insertAdjacentHTML('beforeend', feldZeile(n));
+    f.querySelectorAll('[data-feld]').forEach(r => r.querySelectorAll('[data-ft]').forEach(el => el.hidden = !el.dataset.ft.split(',').includes(r.querySelector('[data-k=typ]').value)));
+  }
+}
+function felderAusForm(){
+  const used = new Set();
+  return [...app.querySelectorAll('[data-feld]')].map(r => {
+    const g = k => r.querySelector(`[data-k="${k}"]`), typ = g('typ').value, label = g('label').value.trim();
+    if (!label) return null;
+    let key = g('key').value || slug(label).slice(0, 30) || 'feld'; while (used.has(key)) key += '_2'; used.add(key);
+    const f = {key, label, typ};
+    if (typ === 'zahl'){ if (g('einheit').value.trim()) f.einheit = g('einheit').value.trim(); const mi = num(g('min').value), ma = num(g('max').value); if (mi != null) f.min = mi; if (ma != null) f.max = ma; }
+    if (typ === 'auswahl') f.optionen = g('optionen').value.split('\n').map(s => s.trim()).filter(Boolean);
+    if (typ === 'ort' && g('filter_ort').value) f.filter = g('filter_ort').value;
+    if (typ === 'knoten' && g('filter_knoten').value) f.filter = g('filter_knoten').value;
+    if (g('pflicht').checked) f.pflicht = true;
+    if (g('alarm').checked && (typ === 'zahl' || typ === 'janein')) f.alarm = true;
+    return f;
+  }).filter(Boolean);
+}
+function artAusForm(f){
+  const F = new FormData(f), v = n => String(F.get(n) ?? '').trim();
+  const kl = S.form.id ? artVon(S.form.id).klasse : v('klasse');
+  const row = {klasse:kl, name:v('name'), beschreibung:v('beschreibung') || null, status:v('status'), sort:parseInt(v('sort')) || 0, aktiv:F.get('aktiv') === 'on'};
+  if (kl === 'knoten') row.config = {nummer:v('nummer') || '{NNN}', einheit:v('einheit') || null, tagescharge:F.get('tagescharge') === 'on'};
+  if (kl === 'ereignis'){
+    row.config = {wirkung:v('wirkung')}; if (['neu', 'umlagern'].includes(v('wirkung'))) row.config.knoten_art = v('knoten_art') || null;
+    if (['neu', 'umlagern'].includes(row.config.wirkung) && !row.config.knoten_art) throw new Error('Bitte wählen, welche Chargenart entsteht');
+    row.ortsarten = [...f.querySelectorAll('[data-oa][aria-pressed=true]')].map(b => b.dataset.oa);
+    row.felder = felderAusForm();
+  }
+  return row;
+}
+
 /* ---------- Rendern & Navigation ---------- */
 function nav(){
   const items = [['aufgaben', 'Aufgaben'], ['scan', 'Scannen']];
-  if (kann('chef')) items.push(['lage', 'Lage']);
+  if (kann('chef')) items.push(['lage', 'Lage'], ['chargen', 'Chargen']);
   if (kann('admin')) items.push(['verw', 'Verwaltung']);
-  const cur = {station:'aufgaben', liste:'verw', form:'verw'}[S.view] || S.view;
+  const cur = {station:'aufgaben', liste:'verw', form:'verw', akte:kann('chef') ? 'chargen' : 'aufgaben'}[S.view] || S.view;
   const offen = S.abw.filter(a => a.status === 'offen').length;
   $('#nav').innerHTML = items.map(([k, t]) => `<button data-v="${k}" aria-current="${cur === k}">${ICON[k]}${k === 'lage' && offen ? `<span class="badge">${offen}</span>` : ''}${t}</button>`).join('');
   $('#nav').hidden = false;
 }
 function render(){
   if (S.view !== 'scan') scanStop();
-  if ((S.view === 'lage' && !kann('chef')) || (['verw', 'liste', 'form'].includes(S.view) && !kann('admin'))) S.view = 'aufgaben';
-  const V = {aufgaben:vAufgaben, station:vStation, scan:vScan, lage:vLage, verw:vVerw, liste:vListe, form:vForm}[S.view] || vAufgaben;
+  if ((['lage', 'chargen'].includes(S.view) && !kann('chef')) || (['verw', 'liste', 'form'].includes(S.view) && !kann('admin'))) S.view = 'aufgaben';
+  const V = {aufgaben:vAufgaben, station:vStation, scan:vScan, lage:vLage, chargen:vChargen, akte:vAkte, verw:vVerw, liste:vListe, form:vForm}[S.view] || vAufgaben;
   app.innerHTML = V();
   nav(); fotosLaden();
   if (S.view === 'scan') scanStart();
-  if (S.view === 'form') formFelder();
+  if (S.view === 'form'){ formFelder(); artFormSync(); }
   if (S.view === 'station' && S.ziel) document.getElementById('cp-' + S.ziel)?.closest('details')?.setAttribute('open', '');
 }
 function go(v){
@@ -978,6 +1408,8 @@ function einpflegen(t, r, wartet){
     if (i >= 0) S.heute[i] = r; else if (new Date(zp(r)) >= heute0()){ S.heute.unshift(r); S.heute.sort((a, b) => zp(a) < zp(b) ? 1 : -1); }
   } else if (t === 'abweichungen'){
     const i = S.abw.findIndex(x => x.id === r.id); if (i >= 0) S.abw[i] = r; else S.abw.unshift(r);
+  } else if (['knoten', 'kanten', 'ereignisse', 'arten'].includes(t)){
+    const arr = S[t], i = arr.findIndex(x => x.id === r.id); if (i >= 0) arr[i] = {...arr[i], ...r}; else arr.unshift(r);
   } else if (t === 'produktionstage'){
     if (!prodHeute(r.bereich_id) || r.datum !== isoTag(new Date())) S.prod.push(r);
   }
@@ -992,9 +1424,9 @@ async function sync(){
       if (it.fehler) continue;
       try {
         if (it.foto) await db.upload(it.foto, it.row.foto_pfad);
-        const r = it.table === 'produktionstage' ? await db.prodSetzen(it.row) : await db.insert(it.table, it.row);
+        const r = it.op === 'update' ? await db.update(it.table, it.id, it.patch) : it.table === 'produktionstage' ? await db.prodSetzen(it.row) : await db.insert(it.table, it.row);
         await korb.del(it.key); einpflegen(it.table, r, false); geaendert = true;
-        if (it.table === 'eintraege' && r.status === 'alarm' && !S.abw.some(a => a.eintrag_id === r.id)){
+        if (it.op !== 'update' && it.table === 'eintraege' && r.status === 'alarm' && !S.abw.some(a => a.eintrag_id === r.id)){
           const cp = S.checkpunkte.find(c => c.id === r.checkpunkt_id);
           const a = {id:uid(), eintrag_id:r.id, checkpunkt_id:r.checkpunkt_id, station_id:r.station_id, text:'Grenzwert überschritten (beim Übertragen festgestellt)', foto_pfad:r.foto_pfad};
           await inKorb('abweichungen', a, null, {...a, gemeldet_von:S.uid, gemeldet_at:new Date().toISOString(), status:'offen'});
@@ -1007,7 +1439,7 @@ async function sync(){
   finally { syncLaeuft = false; await netz(); if (geaendert && !tippt()) render(); }
 }
 async function netz(){
-  const items = (await korb.all()).filter(i => !(i.table === 'abweichungen' && i.row.eintrag_id)), wart = items.filter(i => !i.fehler).length, fehl = items.filter(i => i.fehler).length;
+  const items = (await korb.all()).filter(i => ['eintraege', 'ereignisse', 'produktionstage'].includes(i.table) || (i.table === 'abweichungen' && !i.row.eintrag_id) || i.fehler), wart = items.filter(i => !i.fehler).length, fehl = items.filter(i => i.fehler).length;
   const el = $('#netz'), w = n => n === 1 ? '1 Eintrag' : `${n} Einträge`;
   let t = '', c = '';
   if (!online()){ t = `Offline – Erfassen geht weiter${wart ? ` · ${w(wart)} warten` : ''}`; c = 'off'; }
@@ -1061,6 +1493,14 @@ app.addEventListener('click', async e => {
     if (a === 'prod'){ await inKorb('produktionstage', {bereich_id:id, datum:isoTag(new Date())}, null, {bereich_id:id, datum:isoTag(new Date()), gesetzt_von:S.uid}); toast('Produktionstag gesetzt'); render(); return sync(); }
     if (a === 'prod-weg'){ if (!online()) return toast('Dafür ist eine Verbindung nötig'); await db.prodLoeschen(id, isoTag(new Date())); S.prod = S.prod.filter(p => !(p.bereich_id === id && p.datum === isoTag(new Date()))); return render(); }
     if (a === 'liste'){ S.liste = t.dataset.k; return go('liste'); }
+    if (a === 'ereignis') return ereignisBlatt(artVon(id), S.stationen.find(s => s.id === S.sid));
+    if (a === 'akte'){ S.akteId = id; S.akte = null; go('akte'); return akteLaden(id); }
+    if (a === 'feld-dazu'){ $('#felder').insertAdjacentHTML('beforeend', feldZeile({typ:'zahl'})); artFormSync(); return $('#felder').lastElementChild.querySelector('input').focus(); }
+    if (a === 'feld-weg'){ t.closest('[data-feld]').remove(); return; }
+    if (a === 'feld-hoch'){ const r = t.closest('[data-feld]'); if (r.previousElementSibling) r.parentNode.insertBefore(r, r.previousElementSibling); return; }
+    if (a === 'oa'){ t.setAttribute('aria-pressed', t.getAttribute('aria-pressed') !== 'true'); return; }
+    if (a === 'vorschau'){ const row = artAusForm($('#af')); return ereignisBlatt({...row, id:'vorschau'}, S.stationen.find(s => (row.ortsarten || []).includes(s.art_id)) || null, true); }
+    if (a === 'art-kopie'){ const x = artVon(S.form.id); const {id:_, version, geaendert_at, geaendert_von, ...rest} = x; S.form = {k:'arten', kopie:{...rest, name:x.name + ' (Kopie)', status:'entwurf'}}; toast('Kopie – anpassen und anlegen'); return go('form'); }
     if (a === 'neu'){ S.form = {k:S.liste}; S.zurueck = 'liste'; delete S.pending.ref; return go('form'); }
     if (a === 'edit'){ S.form = {k:S.liste, id}; S.zurueck = 'liste'; delete S.pending.ref; return go('form'); }
     if (a === 'neu-pruef'){ S.zurueck = {k:'stationen', id:S.form.id}; S.form = {k:'pruefungen', station:S.form.id}; delete S.pending.ref; return go('form'); }
@@ -1095,10 +1535,12 @@ app.addEventListener('change', e => {
   if (e.target.id === 'bsel'){ S.bereich = e.target.value || null; return render(); }
   if (e.target.id === 'fst'){ S.filterStation = e.target.value || null; return render(); }
   if (e.target.closest('#pf')) formFelder();
+  if (e.target.closest('#af')) artFormSync();
 });
 app.addEventListener('input', e => {
   if (e.target.id === 'suche'){ const q = e.target.value.trim().toLowerCase(); app.querySelectorAll('#liste [data-such]').forEach(r => r.hidden = q && !r.dataset.such.includes(q)); }
   else if (e.target.closest('#pf')) formFelder();
+  else if (e.target.closest('#af') && e.target.name === 'nummer') artFormSync();
 });
 app.addEventListener('submit', async e => {
   e.preventDefault();
@@ -1118,7 +1560,7 @@ app.addEventListener('submit', async e => {
       S.bereiche = sortiert(S.bereiche); toast('Gespeichert'); return go('liste');
     }
     if (k === 'station'){
-      const row = {name:val('name'), bereich_id:val('bereich_id'), sort:parseInt(val('sort')) || 0, beschreibung:val('beschreibung') || null, aktiv:F.get('aktiv') === 'on'};
+      const row = {name:val('name'), bereich_id:val('bereich_id'), sort:parseInt(val('sort')) || 0, beschreibung:val('beschreibung') || null, aktiv:F.get('aktiv') === 'on', art_id:val('art_id') || null, kurz:val('kurz') || null};
       if (!row.bereich_id) throw new Error('Bitte zuerst einen Bereich anlegen');
       if (S.form.id){ Object.assign(S.stationen.find(s => s.id === S.form.id), await db.update('stationen', S.form.id, row)); toast('Gespeichert'); return render(); }
       const r = await db.insert('stationen', row); S.stationen.push(r); S.form = {k:'stationen', id:r.id}; toast('Station angelegt – jetzt Prüfungen hinzufügen'); return render();
@@ -1132,6 +1574,12 @@ app.addEventListener('submit', async e => {
       if (S.form.id){ Object.assign(S.checkpunkte.find(c => c.id === S.form.id), await db.update('checkpunkte', S.form.id, row)); toast('Gespeichert – neue Version'); }
       else { const r = await db.insert('checkpunkte', row); S.checkpunkte.push(r); toast('Prüfung angelegt'); }
       if (S.zurueck && S.zurueck !== 'liste'){ S.form = S.zurueck; S.zurueck = 'liste'; return go('form'); }
+      return go('liste');
+    }
+    if (k === 'art'){
+      const row = artAusForm(f);
+      if (S.form.id){ Object.assign(S.arten.find(a => a.id === S.form.id), await db.update('arten', S.form.id, row)); toast('Gespeichert – neue Version'); }
+      else { S.arten.push(await db.insert('arten', row)); toast(row.status === 'frei' ? 'Angelegt und freigegeben' : 'Als Entwurf angelegt'); }
       return go('liste');
     }
     if (k === 'ma'){
