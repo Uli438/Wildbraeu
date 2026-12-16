@@ -2,7 +2,7 @@
    - speichert die App auf dem Handy, damit sie ohne Empfang startet
    - prüft im Hintergrund, ob es eine neue index.html gibt, und meldet das der App
    Diese Datei muss NICHT bei jedem Update geändert werden. */
-const CACHE = 'qm-app-shell-1';
+const CACHE = 'qm-app-shell-3';
 const SHELL = new URL('./', self.registration.scope).href;
 const DATEIEN = ['./manifest.webmanifest', './logo.png'];
 const EXTERN = [
