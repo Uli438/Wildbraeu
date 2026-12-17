@@ -185,8 +185,9 @@ const CFG = {
   LOGIN_DOMAIN: 'qm.wildbraeu.de', // nur intern: Kürzel "FF" wird zu ff@qm.wildbraeu.de
 };
 /* Bei jeder neuen Version hochzählen und kurz beschreiben, was neu ist. */
-const APP_VERSION = '3.0.0';
+const APP_VERSION = '3.0.1';
 const NEU = {
+  '3.0.1': ['Unter „Aufgaben“ stehen jetzt alle Stationen des Bereichs zum Antippen – auch ohne QR-Code.'],
   '3.0.0': ['Chargen: An Tanks und Stationen siehst du, was gerade drin ist, und erfasst Abläufe wie Sud anlegen, Umlagern, Abfüllen.',
             'Jede Charge hat eine Akte mit Herkunft, Verbleib, Prüfungen, Proben und Abweichungen – auch aus den Vorstufen.',
             'Verwaltung: Orts-, Chargen- und Ablaufarten mit eigenem Formular selbst anlegen.'],
@@ -675,7 +676,17 @@ function vAufgaben(){
   ${L.jetzt.map(taskRow).join('') || `<div class="done-all">Alles erledigt</div>`}
   ${L.periode.length ? `<div class="sec-t">Diese Woche & diesen Monat <small>${L.periode.length}</small></div>${L.periode.map(taskRow).join('')}` : ''}
   ${L.spaeter.length ? `<details class="fold"><summary>Später heute (${L.spaeter.length})</summary>${L.spaeter.map(taskRow).join('')}</details>` : ''}
-  ${L.erledigt.length ? `<details class="fold"><summary>Erledigt (${L.erledigt.length})</summary>${L.erledigt.map(taskRow).join('')}</details>` : ''}`;
+  ${L.erledigt.length ? `<details class="fold"><summary>Erledigt (${L.erledigt.length})</summary>${L.erledigt.map(taskRow).join('')}</details>` : ''}
+  ${stationenListe(bid)}`;
+}
+function stationenListe(bid){
+  const st = sortiert(aktiv(S.stationen)).filter(s => !bid || s.bereich_id === bid);
+  if (!st.length) return '';
+  return `<div class="sec-t">Stationen <small>${st.length}</small></div><div class="card">${st.map(s => {
+    const k = s.art_id ? inhalt(s.id)[0] : null;
+    const info = s.art_id ? (k ? esc(knotenName(k)) : 'leer') : `${cpsVon(s.id).length} Prüfungen`;
+    return `<button class="lrow" data-a="ziel" data-st="${esc(s.id)}" data-cid=""><span><span class="n">${esc(s.name)}</span><br><span class="sub">${bid ? '' : esc(bereichName(s.bereich_id)) + ' · '}${info}</span></span><span class="sub">›</span></button>`;
+  }).join('')}</div>`;
 }
 
 /* ---------- Ansicht: Station ---------- */
