@@ -182,11 +182,15 @@ const CFG = {
   SUPABASE_URL: 'https://wqobiorukdvaofcvaych.supabase.co',              // z. B. 'https://abcd1234.supabase.co'
   SUPABASE_KEY: 'sb_publishable_bsHCuAwto7IQYywSf-MHlw_bpuCkjNb',              // anon public key
   BRAUEREI: 'QM Brauerei',       // Titel oben
+  TESTVERSION: true,             // zeigt in der Verwaltung den Knopf „Testdaten löschen“
   LOGIN_DOMAIN: 'qm.wildbraeu.de', // nur intern: Kürzel "FF" wird zu ff@qm.wildbraeu.de
 };
 /* Bei jeder neuen Version hochzählen und kurz beschreiben, was neu ist. */
-const APP_VERSION = '3.0.1';
+const APP_VERSION = '3.1.0';
 const NEU = {
+  '3.1.0': ['Verständlichere Begriffe: Arbeitsschritte (Sud anlegen, Umlagern …), Stationstyp, Chargentyp, Übersicht.',
+            'Verwaltung: Stations- und Chargentypen liegen jetzt unter „Erweitert“.',
+            'Testversion: Admin kann alle Testdaten mit einem Knopf löschen, die Einrichtung bleibt.'],
   '3.0.1': ['Unter „Aufgaben“ stehen jetzt alle Stationen des Bereichs zum Antippen – auch ohne QR-Code.'],
   '3.0.0': ['Chargen: An Tanks und Stationen siehst du, was gerade drin ist, und erfasst Abläufe wie Sud anlegen, Umlagern, Abfüllen.',
             'Jede Charge hat eine Akte mit Herkunft, Verbleib, Prüfungen, Proben und Abweichungen – auch aus den Vorstufen.',
@@ -382,6 +386,7 @@ function sbDb(){
       return ok(await sb.from('mitglieder').insert({user_id:r.data.user.id, name:m.name, kuerzel:m.kuerzel, rolle:m.rolle, bereich_id:m.bereich_id}).select().single());
     },
     async pinSetzen(id, pin){ ok(await sb.rpc('pin_setzen', {ziel:id, pin})); },
+    async testdatenLoeschen(){ return ok(await sb.rpc('testdaten_loeschen')); },
     async eigenePin(pin){ const {error} = await sb.auth.updateUser({password:pin}); if (error) throw new Error(error.message); },
     async list(t, o = {}){
       let q = sb.from(t).select('*');
@@ -427,6 +432,7 @@ function demoDb(){
     async me(){ return D.mitglieder.find(m => m.user_id === me) || null; },
     async mitarbeiterAnlegen(m){ netz(); if (D.mitglieder.some(x => slug(x.kuerzel) === slug(m.kuerzel))) throw new Error('Dieses Kürzel ist schon vergeben'); const r = {user_id:uid(), aktiv:true, ...m}; D.mitglieder.push(r); save(); return r; },
     async pinSetzen(id, pin){ netz(); D.mitglieder.find(m => m.user_id === id).pin = pin; save(); },
+    async testdatenLoeschen(){ netz(); for (const t of ['eintraege', 'abweichungen', 'produktionstage', 'knoten', 'kanten', 'ereignisse']) D[t] = []; D.zaehler = {}; save(); return {ok:true}; },
     async eigenePin(pin){ netz(); D.mitglieder.find(m => m.user_id === me).pin = pin; save(); },
     async list(t, o = {}){
       netz();
@@ -784,7 +790,8 @@ function abwHTML(a){
 const LISTEN = {
   bereiche:{titel:'Bereiche', eins:'Bereich'}, stationen:{titel:'Stationen', eins:'Station'},
   pruefungen:{titel:'Prüfungen', eins:'Prüfung'}, mitarbeiter:{titel:'Mitarbeiter', eins:'Mitarbeiter'},
-  arten:{titel:'Arten & Abläufe', eins:'Art'},
+  arten:{titel:'Arbeitsschritte', eins:'Arbeitsschritt'},
+  typen:{titel:'Stations- und Chargentypen', eins:'Typ'},
 };
 function vVerw(){
   const t = (k, n, s) => `<button class="tile" data-a="liste" data-k="${k}"><b>${LISTEN[k].titel}</b><em>${n}</em><span>${s}</span></button>`;
@@ -795,10 +802,13 @@ function vVerw(){
     ${t('stationen', aktiv(S.stationen).length, 'Orte mit QR-Code')}
     ${t('pruefungen', aktiv(S.checkpunkte).length, 'Werte, Grenzen, Zeiten')}
     ${t('mitarbeiter', am.length, 'Kürzel, PIN, Rolle')}
-    ${t('arten', aktiv(S.arten).length, 'Tanks, Chargen, Abläufe mit Formular')}
+    ${t('arten', aktiv(S.arten).filter(a => a.klasse === 'ereignis').length, 'Sud anlegen, Umlagern, Abfüllen …')}
   </div>
   <button class="btn ghost" style="width:100%;margin-top:12px" data-a="qr-alle">Alle QR-Codes drucken</button>
-  <p class="hint" style="margin-top:12px">Reihenfolge: Bereich anlegen → Station im Bereich → Prüfungen an der Station → QR-Code drucken und an die Station kleben.</p>`;
+  <p class="hint" style="margin-top:12px">Reihenfolge: Bereich anlegen → Station im Bereich → Prüfungen an der Station → QR-Code drucken und an die Station kleben.</p>
+  <div class="sec-t">Erweitert</div>
+  <div class="card"><button class="lrow" data-a="liste" data-k="typen"><span><span class="n">Stations- und Chargentypen</span><br><span class="sub">Tank, Sudhaus, Abfülllinie · Sud, Tankinhalt, Abfüllung mit Nummernmuster</span></span><span class="sub">›</span></button></div>
+  ${CFG.TESTVERSION ? `<div class="sec-t">Testversion</div><div class="card"><p class="sub" style="margin:0 0 10px">Löscht alle Einträge, Chargen, Abweichungen und Produktionstage. Bereiche, Stationen, Prüfungen, Arbeitsschritte und Mitarbeiter bleiben.</p><button class="btn ghost" style="width:100%;color:var(--alarm);border-color:var(--alarm)" data-a="reset">Testdaten löschen</button></div>` : ''}`;
 }
 function vListe(){
   const k = S.liste, L = LISTEN[k]; let rows = '', extra = '';
@@ -809,7 +819,8 @@ function vListe(){
     extra = `<div class="bsel"><span class="sub">Station</span><select id="fst"><option value="">Alle Stationen</option>${sortiert(S.stationen).map(s => `<option value="${esc(s.id)}" ${f === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></div>`;
     rows = sortiert(S.stationen).filter(s => !f || s.id === f).map(s => { const cs = sortiert(S.checkpunkte.filter(c => c.station_id === s.id)); return cs.length ? `<div class="sub" style="margin:12px 2px 2px;font-weight:600">${esc(s.name)}</div>` + cs.map(c => `<button class="lrow ${c.aktiv === false ? 'off' : ''}" data-a="edit" data-id="${esc(c.id)}" data-such="${esc((c.name + ' ' + s.name).toLowerCase())}"><span><span class="n">${esc(c.name)}</span><br><span class="sub">${esc(TYP[c.typ])} · ${esc(planText(c))}</span></span><span class="sub">›</span></button>`).join('') : ''; }).join('');
   }
-  if (k === 'arten') rows = artenListe();
+  if (k === 'arten') rows = artenListe(['ereignis']);
+  if (k === 'typen') rows = artenListe(['ort', 'knoten']);
   if (k === 'mitarbeiter') rows = [...S.mitglieder].sort((a, b) => (a.aktiv === false) - (b.aktiv === false) || a.name.localeCompare(b.name)).map(m => `<button class="lrow ${m.aktiv === false ? 'off' : ''}" data-a="edit" data-id="${esc(m.user_id)}" data-such="${esc((m.name + ' ' + m.kuerzel).toLowerCase())}"><span><span class="n">${esc(m.name)}</span> <span class="sub">${esc(m.kuerzel)}</span></span><span class="sub">${esc(ROLLE[m.rolle])}${m.bereich_id ? ' · ' + esc(bereichName(m.bereich_id)) : ''} ›</span></button>`).join('');
   return `<button class="back" data-a="go" data-v="verw">‹ Verwaltung</button>
   <div class="h"><h2>${L.titel}</h2><button class="btn" data-a="neu">+ ${L.eins}</button></div>
@@ -819,7 +830,7 @@ function vListe(){
 const opt = (v, t, sel) => `<option value="${esc(v)}" ${sel ? 'selected' : ''}>${esc(t)}</option>`;
 function vForm(){
   const {k, id} = S.form, zur = `<button class="back" data-a="formzurueck">‹ Zurück</button>`;
-  if (k === 'arten') return artForm();
+  if (k === 'arten' || k === 'typen') return artForm();
   if (k === 'bereiche'){
     const b = S.bereiche.find(x => x.id === id) || {aktiv:true, sort:(S.bereiche.length + 1) * 10};
     return `${zur}<div class="h"><h2>${id ? esc(b.name) : 'Neuer Bereich'}</h2></div>
@@ -837,7 +848,7 @@ function vForm(){
     <div class="f2"><label>Bereich<select name="bereich_id">${aktiv(S.bereiche).map(b => opt(b.id, b.name, s.bereich_id === b.id)).join('')}</select></label>
     <label>Reihenfolge<input name="sort" inputmode="numeric" value="${esc(s.sort)}"></label></div>
     <label>Beschreibung<textarea name="beschreibung" rows="2" placeholder="Wo steht sie, was ist zu beachten?">${esc(s.beschreibung)}</textarea></label>
-    <div class="f2"><label>Ortsart<select name="art_id">${opt('', 'keine (nur Prüfungen)', !s.art_id)}${artenK('ort').map(a => opt(a.id, a.name, s.art_id === a.id)).join('')}</select></label>
+    <div class="f2"><label>Stationstyp<select name="art_id">${opt('', 'keine (nur Prüfungen)', !s.art_id)}${artenK('ort').map(a => opt(a.id, a.name, s.art_id === a.id)).join('')}</select></label>
     <label>Kürzel für Chargennummern<input name="kurz" value="${esc(s.kurz)}" placeholder="z. B. ZKT3" maxlength="12"></label></div>
     <label class="cb"><input type="checkbox" name="aktiv" ${s.aktiv !== false ? 'checked' : ''}> aktiv</label></fieldset>
     <div class="savebar"><button class="btn grow">${id ? 'Speichern' : 'Station anlegen'}</button>${id ? `<button type="button" class="btn ghost" data-a="qr" data-id="${esc(id)}">QR-Code</button>` : ''}</div></form>
@@ -952,7 +963,7 @@ function pruefAusForm(f){
 /* =====================================================================
    KERN v3: Arten, Orte, Chargen-Netz, Abläufe (Ereignisse), Akte
    ===================================================================== */
-const KLASSE = {ort:'Ortsarten', knoten:'Chargenarten', ereignis:'Abläufe'}, KLASSE1 = {ort:'Ortsart', knoten:'Chargenart', ereignis:'Ablauf'};
+const KLASSE = {ort:'Stationstypen', knoten:'Chargentypen', ereignis:'Arbeitsschritte'}, KLASSE1 = {ort:'Stationstyp', knoten:'Chargentyp', ereignis:'Arbeitsschritt'};
 const WIRKUNG = {
   erfassen:'Nur erfassen – hängt an der Charge am Ort',
   neu:'Neue Charge am Ort anlegen',
@@ -960,7 +971,7 @@ const WIRKUNG = {
   umlagern:'Inhalt an einen anderen Ort bringen (zusammenführen, wenn dort schon etwas ist)',
   abschliessen:'Charge am Ort abschließen (z. B. Tank leer)',
 };
-const FTYP = {zahl:'Zahl', text:'Text', auswahl:'Auswahl', janein:'Ja / Nein', datum:'Datum', ort:'Ort wählen', knoten:'Charge wählen'};
+const FTYP = {zahl:'Zahl', text:'Text', auswahl:'Auswahl', janein:'Ja / Nein', datum:'Datum', ort:'Station wählen', knoten:'Charge wählen'};
 const SONDER = {ziel_ort:'Ziel', menge:'Menge', quelle:'Quelle', quelle_leer:'Quelle danach leer'};
 const artVon = id => S.arten.find(a => a.id === id);
 const artenK = k => sortiert(aktiv(S.arten).filter(a => a.klasse === k));
@@ -1000,7 +1011,7 @@ function wirkungPlanen(art, ort, daten, zeit){
   const hier = inhalt(ort.id)[0] || null; let bezug = hier;
   const neuK = (ortId, menge, extra) => {
     const kArt = artVon(cfg.knoten_art);
-    if (!kArt) throw new Error('Für diesen Ablauf ist keine Chargenart eingestellt (Verwaltung → Arten & Abläufe).');
+    if (!kArt) throw new Error('Für diesen Arbeitsschritt ist kein Chargentyp eingestellt (Verwaltung → Arbeitsschritte).');
     const k = {id:uid(), art_id:kArt.id, ort_id:ortId, menge:menge ?? null, einheit:kArt.config?.einheit || null, status:'aktiv', von:zeit, daten:extra || {}};
     plan.knoten.push(k); return k;
   };
@@ -1076,7 +1087,7 @@ function ortKopf(s){
   const abl = artenK('ereignis').filter(a => a.status === 'frei' && (a.ortsarten || []).includes(s.art_id));
   return `<div class="card ortk"><div class="sub" style="font-weight:600">${esc(artVon(s.art_id)?.name || 'Ort')} · jetzt hier</div>
   ${inh.length ? inh.map(k => `<button class="lrow" data-a="akte" data-id="${esc(k.id)}"><span><span class="n">${esc(knotenName(k))}</span><br>
-    <span class="sub">${esc(artVon(k.art_id)?.name || '')}${mengeText(k) ? ' · ' + esc(mengeText(k)) : ''} · Tag ${tageSeit(k.von) + 1}${k.wartet ? ' · wartet auf Übertragung' : ''}</span></span><span class="sub">Akte ›</span></button>`).join('')
+    <span class="sub">${esc(artVon(k.art_id)?.name || '')}${mengeText(k) ? ' · ' + esc(mengeText(k)) : ''} · Tag ${tageSeit(k.von) + 1}${k.wartet ? ' · wartet auf Übertragung' : ''}</span></span><span class="sub">Chargenakte ›</span></button>`).join('')
   : '<p class="sub" style="margin:6px 0">leer</p>'}
   ${abl.length ? `<div class="aktionen">${abl.map(a => `<button class="btn sm" data-a="ereignis" data-id="${esc(a.id)}">${esc(a.name)}</button>`).join('')}</div>` : ''}</div>`;
 }
@@ -1180,7 +1191,7 @@ function vAkte(){
   const art = artVon(k.art_id);
   const kopf = `<button class="back" data-a="go" data-v="${kann('chef') ? 'chargen' : 'aufgaben'}">‹ ${kann('chef') ? 'Chargen' : 'Aufgaben'}</button>
   <div class="h"><div><h2>${esc(knotenName(k))}</h2><div class="sub">${esc(art?.name || '')} · ${esc(stationName(k.ort_id))}${mengeText(k) ? ' · ' + esc(mengeText(k)) : ''} · ${k.status === 'aktiv' ? `seit ${esc(datum(k.von))} (Tag ${tageSeit(k.von) + 1})` : `${esc(datum(k.von))} bis ${esc(datum(k.bis || k.von))}`}</div></div></div>`;
-  if (!A) return kopf + '<p class="empty">Akte wird zusammengestellt …</p>';
+  if (!A) return kopf + '<p class="empty">Chargenakte wird zusammengestellt …</p>';
   const rot = A.ein.filter(e => e.status === 'alarm').length + A.abw.filter(a => a.status === 'offen').length;
   const gelb = A.ein.filter(e => e.status === 'warn').length;
   const proben = A.ein.filter(e => S.checkpunkte.find(c => c.id === e.checkpunkt_id)?.typ === 'probe').length;
@@ -1191,22 +1202,22 @@ function vAkte(){
   ${A.abw.length ? `<div class="sec-t">Abweichungen <small>${A.abw.length}</small></div><div class="card">${A.abw.map(abwHTML).join('')}</div>` : ''}
   <div class="sec-t">Herkunft <small>${A.zur.length}</small></div><div class="card">${A.zur.map(knRow).join('') || '<p class="sub" style="margin:0">Keine Vorstufen erfasst.</p>'}</div>
   <div class="sec-t">Verbleib <small>${A.vor.length}</small></div><div class="card">${A.vor.map(knRow).join('') || '<p class="sub" style="margin:0">Noch nicht weitergegangen.</p>'}</div>
-  <div class="sec-t">Abläufe <small>${A.ev.length}</small></div><div class="card">${A.ev.map(e => `<div class="feed"><span class="v">${kurzZeit(e.zeitpunkt)}</span><span><b>${esc(artVon(e.art_id)?.name || e.art_snapshot?.name || '')}</b> <span class="sub">· ${esc(stationName(e.ort_id))} · ${esc(kuerzel(e.user_id))}</span><br><span class="sub">${esc(ereignisText(e))}${e.kommentar ? ' · ' + esc(e.kommentar) : ''}</span></span><span>${e.wartet ? '<span class="tag">wartet</span>' : ''}</span></div>`).join('') || '<p class="sub" style="margin:0">Keine.</p>'}</div>
+  <div class="sec-t">Arbeitsschritte <small>${A.ev.length}</small></div><div class="card">${A.ev.map(e => `<div class="feed"><span class="v">${kurzZeit(e.zeitpunkt)}</span><span><b>${esc(artVon(e.art_id)?.name || e.art_snapshot?.name || '')}</b> <span class="sub">· ${esc(stationName(e.ort_id))} · ${esc(kuerzel(e.user_id))}</span><br><span class="sub">${esc(ereignisText(e))}${e.kommentar ? ' · ' + esc(e.kommentar) : ''}</span></span><span>${e.wartet ? '<span class="tag">wartet</span>' : ''}</span></div>`).join('') || '<p class="sub" style="margin:0">Keine.</p>'}</div>
   <div class="sec-t">Prüfungen & Proben <small>${A.ein.length}</small></div><div class="card">${A.ein.map(einRow).join('') || '<p class="sub" style="margin:0">Keine im Zeitraum.</p>'}</div>
   <p class="hint" style="margin-top:10px">Prüfungen und Abweichungen gehören zur Charge, wenn sie an einem ihrer Orte während ihrer Zeit dort erfasst wurden – auch für alle Vorstufen.</p>`;
 }
 
 /* ---------- Verwaltung: Arten & Abläufe ---------- */
-function artenListe(){
-  return Object.entries(KLASSE).map(([kl, t]) => {
+function artenListe(klassen){
+  return Object.entries(KLASSE).filter(([kl]) => klassen.includes(kl)).map(([kl, t]) => {
     const as = sortiert(S.arten.filter(a => a.klasse === kl));
-    return `<div class="sub" style="margin:12px 2px 2px;font-weight:600">${t}</div>` + (as.map(a => `<button class="lrow ${a.aktiv === false ? 'off' : ''}" data-a="edit" data-id="${esc(a.id)}" data-such="${esc(a.name.toLowerCase())}"><span><span class="n">${esc(a.name)}</span>${a.status === 'entwurf' ? ' <span class="tag W">Entwurf</span>' : ''}<br><span class="sub">${esc(artInfo(a))}</span></span><span class="sub">›</span></button>`).join('') || '<p class="sub" style="margin:4px 2px">Keine.</p>');
+    return (klassen.length > 1 ? `<div class="sub" style="margin:12px 2px 2px;font-weight:600">${t}</div>` : '') + (as.map(a => `<button class="lrow ${a.aktiv === false ? 'off' : ''}" data-a="edit" data-id="${esc(a.id)}" data-such="${esc(a.name.toLowerCase())}"><span><span class="n">${esc(a.name)}</span>${a.status === 'entwurf' ? ' <span class="tag W">Entwurf</span>' : ''}<br><span class="sub">${esc(artInfo(a))}</span></span><span class="sub">›</span></button>`).join('') || '<p class="sub" style="margin:4px 2px">Keine.</p>');
   }).join('');
 }
 function artInfo(a){
   if (a.klasse === 'ort') return `${S.stationen.filter(s => s.art_id === a.id).length} ${S.stationen.filter(s => s.art_id === a.id).length === 1 ? "Station" : "Stationen"}`;
   if (a.klasse === 'knoten') return `Nummer ${a.config?.nummer || '{NNN}'} → z. B. ${nummerNach(a.config?.nummer, S.stationen.find(s => s.art_id) || null, new Date(), 7)}${a.config?.tagescharge ? ' · je Tag' : ''}`;
-  if (a.klasse === 'ereignis') return `${(WIRKUNG[a.config?.wirkung || 'erfassen'] || '').split(' (')[0]} · ${(a.felder || []).length} Felder · an ${(a.ortsarten || []).map(id => artVon(id)?.name).filter(Boolean).join(', ') || 'keinem Ort'}`;
+  if (a.klasse === 'ereignis') return `${(WIRKUNG[a.config?.wirkung || 'erfassen'] || '').split(' (')[0]} · ${(a.felder || []).length} Felder · an ${(a.ortsarten || []).map(id => artVon(id)?.name).filter(Boolean).join(', ') || 'keiner Station'}`;
   return '';
 }
 function feldZeile(f = {}){
@@ -1216,8 +1227,8 @@ function feldZeile(f = {}){
     <div class="f2"><label>Bezeichnung<input data-k="label" value="${esc(f.label)}" placeholder="z. B. Temperatur"></label><label>Typ${sel('typ', FTYP, f.typ || 'zahl')}</label></div>
     <div class="f3" data-ft="zahl"><label>Einheit<input data-k="einheit" value="${esc(f.einheit)}"></label><label>Min<input data-k="min" inputmode="decimal" value="${esc(fmt(f.min))}"></label><label>Max<input data-k="max" inputmode="decimal" value="${esc(fmt(f.max))}"></label></div>
     <label data-ft="auswahl">Möglichkeiten (eine pro Zeile, „!“ davor = nicht in Ordnung)<textarea data-k="optionen" rows="3">${esc((f.optionen || []).join('\n'))}</textarea></label>
-    <label data-ft="ort">Nur Orte der Art<select data-k="filter_ort">${opt('', 'alle Orte', !f.filter)}${artenK('ort').map(a => opt(a.id, a.name, f.filter === a.id)).join('')}</select></label>
-    <label data-ft="knoten">Nur Chargen der Art<select data-k="filter_knoten">${opt('', 'alle Chargen', !f.filter)}${artenK('knoten').map(a => opt(a.id, a.name, f.filter === a.id)).join('')}</select></label>
+    <label data-ft="ort">Nur Stationen vom Typ<select data-k="filter_ort">${opt('', 'alle Stationen', !f.filter)}${artenK('ort').map(a => opt(a.id, a.name, f.filter === a.id)).join('')}</select></label>
+    <label data-ft="knoten">Nur Chargen vom Typ<select data-k="filter_knoten">${opt('', 'alle Chargen', !f.filter)}${artenK('knoten').map(a => opt(a.id, a.name, f.filter === a.id)).join('')}</select></label>
     <div class="row"><label class="cb"><input type="checkbox" data-k="pflicht" ${f.pflicht ? 'checked' : ''}> Pflicht</label>
       <label class="cb" data-ft="zahl,janein"><input type="checkbox" data-k="alarm" ${f.alarm ? 'checked' : ''}> Abweichung bei nein / außerhalb Min–Max</label>
       <span class="grow"></span>${fest ? `<span class="tag">für „${esc(SONDER[f.key])}“</span>` : ''}
@@ -1226,13 +1237,13 @@ function feldZeile(f = {}){
   </div>`;
 }
 function artForm(){
-  const id = S.form.id, a = S.arten.find(x => x.id === id) || {klasse:S.form.klasse || 'ereignis', status:'entwurf', aktiv:true, config:{wirkung:'erfassen'}, felder:[], ortsarten:[], sort:(S.arten.length + 1) * 10, ...(S.form.kopie || {})};
+  const id = S.form.id, nurSchritt = S.form.k === 'arten', a = S.arten.find(x => x.id === id) || {klasse:S.form.klasse || (nurSchritt ? 'ereignis' : 'ort'), status:'entwurf', aktiv:true, config:{wirkung:'erfassen'}, felder:[], ortsarten:[], sort:(S.arten.length + 1) * 10, ...(S.form.kopie || {})};
   const c = a.config || {};
   return `<button class="back" data-a="formzurueck">‹ Zurück</button>
   <div class="h"><h2>${id ? esc(a.name) : 'Neu: ' + esc(KLASSE1[a.klasse] || '')}</h2>${id ? `<span class="tag">Version ${a.version}</span>` : ''}</div>
   <form class="f" data-f="art" id="af">
   <fieldset class="f"><legend>Grunddaten</legend>
-    <div class="f2"><label>Art von<select name="klasse" ${id ? 'disabled' : ''}>${Object.entries(KLASSE).map(([k, t]) => opt(k, KLASSE1[k], a.klasse === k)).join('')}</select></label>
+    <div class="f2">${nurSchritt ? `<input type="hidden" name="klasse" value="ereignis">` : `<label>Typ für<select name="klasse" ${id ? 'disabled' : ''}>${opt('ort', 'Stationen (Stationstyp)', a.klasse === 'ort')}${opt('knoten', 'Chargen (Chargentyp)', a.klasse === 'knoten')}</select></label>`}
     <label>Status<select name="status">${opt('entwurf', 'Entwurf (nur Verwaltung)', a.status !== 'frei')}${opt('frei', 'Freigegeben', a.status === 'frei')}</select></label></div>
     <label>Name<input name="name" value="${esc(a.name)}" required></label>
     <label>Beschreibung / Anleitung<textarea name="beschreibung" rows="2">${esc(a.beschreibung)}</textarea></label>
@@ -1244,16 +1255,16 @@ function artForm(){
     <div class="f2"><label>Einheit<input name="einheit" value="${esc(c.einheit || '')}" placeholder="hl, kg"></label>
     <label class="cb" style="align-self:end"><input type="checkbox" name="tagescharge" ${c.tagescharge ? 'checked' : ''}> neue Charge je Tag</label></div>
   </fieldset>
-  <fieldset class="f" data-kl="ereignis"><legend>Was passiert</legend>
-    <label>Wirkung auf die Chargen<select name="wirkung">${Object.entries(WIRKUNG).map(([k, t]) => opt(k, t, (c.wirkung || 'erfassen') === k)).join('')}</select></label>
-    <label data-w="neu,umlagern">Erzeugt Charge der Art<select name="knoten_art">${opt('', '– wählen –', !c.knoten_art)}${artenK('knoten').map(x => opt(x.id, x.name, c.knoten_art === x.id)).join('')}</select></label>
-    <div><div class="sub" style="font-weight:600;margin-bottom:4px">Angeboten an Orten der Art</div><div class="wts">${artenK('ort').map(o => `<button type="button" class="wt" style="min-width:auto;padding:0 12px" data-a="oa" data-oa="${esc(o.id)}" aria-pressed="${(a.ortsarten || []).includes(o.id)}">${esc(o.name)}</button>`).join('') || '<span class="sub">Erst eine Ortsart anlegen.</span>'}</div></div>
+  <fieldset class="f" data-kl="ereignis"><legend>Was passiert mit der Charge?</legend>
+    <label>Wirkung<select name="wirkung">${Object.entries(WIRKUNG).map(([k, t]) => opt(k, t, (c.wirkung || 'erfassen') === k)).join('')}</select></label>
+    <label data-w="neu,umlagern">Neue Charge ist vom Typ<select name="knoten_art">${opt('', '– wählen –', !c.knoten_art)}${artenK('knoten').map(x => opt(x.id, x.name, c.knoten_art === x.id)).join('')}</select></label>
+    <div><div class="sub" style="font-weight:600;margin-bottom:4px">Knopf erscheint an Stationen vom Typ</div><div class="wts">${artenK('ort').map(o => `<button type="button" class="wt" style="min-width:auto;padding:0 12px" data-a="oa" data-oa="${esc(o.id)}" aria-pressed="${(a.ortsarten || []).includes(o.id)}">${esc(o.name)}</button>`).join('') || '<span class="sub">Erst einen Stationstyp anlegen (Verwaltung → Erweitert).</span>'}</div></div>
   </fieldset>
   <fieldset class="f" data-kl="ereignis"><legend>Formular</legend>
     <div id="felder">${(a.felder || []).map(feldZeile).join('')}</div>
     <div class="row"><button type="button" class="btn ghost sm" data-a="feld-dazu">+ Feld</button><button type="button" class="btn ghost sm" data-a="vorschau">Vorschau</button></div>
   </fieldset>
-  ${id ? '<p class="hint">Jede Änderung erhöht die Version. Bereits erfasste Abläufe behalten die damalige Fassung.</p>' : ''}
+  ${id ? '<p class="hint">Jede Änderung erhöht die Version. Bereits erfasste Einträge behalten die damalige Fassung.</p>' : ''}
   <div class="savebar"><button class="btn grow">${id ? 'Speichern' : 'Anlegen'}</button>${id ? '<button type="button" class="btn ghost" data-a="art-kopie">Kopieren</button>' : ''}</div></form>`;
 }
 function artFormSync(){
@@ -1294,7 +1305,7 @@ function artAusForm(f){
   if (kl === 'knoten') row.config = {nummer:v('nummer') || '{NNN}', einheit:v('einheit') || null, tagescharge:F.get('tagescharge') === 'on'};
   if (kl === 'ereignis'){
     row.config = {wirkung:v('wirkung')}; if (['neu', 'umlagern'].includes(v('wirkung'))) row.config.knoten_art = v('knoten_art') || null;
-    if (['neu', 'umlagern'].includes(row.config.wirkung) && !row.config.knoten_art) throw new Error('Bitte wählen, welche Chargenart entsteht');
+    if (['neu', 'umlagern'].includes(row.config.wirkung) && !row.config.knoten_art) throw new Error('Bitte wählen, welcher Chargentyp entsteht');
     row.ortsarten = [...f.querySelectorAll('[data-oa][aria-pressed=true]')].map(b => b.dataset.oa);
     row.felder = felderAusForm();
   }
@@ -1304,7 +1315,7 @@ function artAusForm(f){
 /* ---------- Rendern & Navigation ---------- */
 function nav(){
   const items = [['aufgaben', 'Aufgaben'], ['scan', 'Scannen']];
-  if (kann('chef')) items.push(['lage', 'Lage'], ['chargen', 'Chargen']);
+  if (kann('chef')) items.push(['lage', 'Übersicht'], ['chargen', 'Chargen']);
   if (kann('admin')) items.push(['verw', 'Verwaltung']);
   const cur = {station:'aufgaben', liste:'verw', form:'verw', akte:kann('chef') ? 'chargen' : 'aufgaben'}[S.view] || S.view;
   const offen = S.abw.filter(a => a.status === 'offen').length;
@@ -1504,6 +1515,22 @@ app.addEventListener('click', async e => {
     if (a === 'prod'){ await inKorb('produktionstage', {bereich_id:id, datum:isoTag(new Date())}, null, {bereich_id:id, datum:isoTag(new Date()), gesetzt_von:S.uid}); toast('Produktionstag gesetzt'); render(); return sync(); }
     if (a === 'prod-weg'){ if (!online()) return toast('Dafür ist eine Verbindung nötig'); await db.prodLoeschen(id, isoTag(new Date())); S.prod = S.prod.filter(p => !(p.bereich_id === id && p.datum === isoTag(new Date()))); return render(); }
     if (a === 'liste'){ S.liste = t.dataset.k; return go('liste'); }
+    if (a === 'reset'){
+      blatt(`<h3>Testdaten löschen?</h3><p>Alle Einträge, Chargen, Arbeitsschritte, Abweichungen und Produktionstage werden gelöscht. Die Chargennummern beginnen wieder bei 1. Die Einrichtung bleibt.</p>
+      <form class="f" id="rf"><label>Zur Bestätigung LÖSCHEN eintippen<input name="w" autocomplete="off" autocapitalize="characters"></label>
+      <div class="row"><button type="button" class="btn ghost" data-b="zu">Abbrechen</button><button class="btn grow" style="background:var(--alarm)">Endgültig löschen</button></div></form>`);
+      $('#rf').onsubmit = async e => {
+        e.preventDefault();
+        if (String(new FormData(e.target).get('w')).trim().toUpperCase() !== 'LÖSCHEN') return toast('Bitte LÖSCHEN eintippen');
+        try {
+          if (!online()) throw new Error('Dafür braucht es Empfang.');
+          await db.testdatenLoeschen();
+          for (const it of await korb.all()) await korb.del(it.key);
+          S.pending = {}; S.akte = null; zu(); toast('Testdaten gelöscht'); await laden(); go('verw');
+        } catch(err){ toast(err.message, 4500); }
+      };
+      return;
+    }
     if (a === 'ereignis') return ereignisBlatt(artVon(id), S.stationen.find(s => s.id === S.sid));
     if (a === 'akte'){ S.akteId = id; S.akte = null; go('akte'); return akteLaden(id); }
     if (a === 'feld-dazu'){ $('#felder').insertAdjacentHTML('beforeend', feldZeile({typ:'zahl'})); artFormSync(); return $('#felder').lastElementChild.querySelector('input').focus(); }
@@ -1511,7 +1538,7 @@ app.addEventListener('click', async e => {
     if (a === 'feld-hoch'){ const r = t.closest('[data-feld]'); if (r.previousElementSibling) r.parentNode.insertBefore(r, r.previousElementSibling); return; }
     if (a === 'oa'){ t.setAttribute('aria-pressed', t.getAttribute('aria-pressed') !== 'true'); return; }
     if (a === 'vorschau'){ const row = artAusForm($('#af')); return ereignisBlatt({...row, id:'vorschau'}, S.stationen.find(s => (row.ortsarten || []).includes(s.art_id)) || null, true); }
-    if (a === 'art-kopie'){ const x = artVon(S.form.id); const {id:_, version, geaendert_at, geaendert_von, ...rest} = x; S.form = {k:'arten', kopie:{...rest, name:x.name + ' (Kopie)', status:'entwurf'}}; toast('Kopie – anpassen und anlegen'); return go('form'); }
+    if (a === 'art-kopie'){ const x = artVon(S.form.id); const {id:_, version, geaendert_at, geaendert_von, ...rest} = x; S.form = {k:S.form.k, kopie:{...rest, name:x.name + ' (Kopie)', status:'entwurf'}}; toast('Kopie – anpassen und anlegen'); return go('form'); }
     if (a === 'neu'){ S.form = {k:S.liste}; S.zurueck = 'liste'; delete S.pending.ref; return go('form'); }
     if (a === 'edit'){ S.form = {k:S.liste, id}; S.zurueck = 'liste'; delete S.pending.ref; return go('form'); }
     if (a === 'neu-pruef'){ S.zurueck = {k:'stationen', id:S.form.id}; S.form = {k:'pruefungen', station:S.form.id}; delete S.pending.ref; return go('form'); }
