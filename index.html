@@ -182,12 +182,14 @@ const CFG = {
   SUPABASE_URL: 'https://wqobiorukdvaofcvaych.supabase.co',              // z. B. 'https://abcd1234.supabase.co'
   SUPABASE_KEY: 'sb_publishable_bsHCuAwto7IQYywSf-MHlw_bpuCkjNb',              // anon public key
   BRAUEREI: 'QM Brauerei',       // Titel oben
+  CHARGEN: false,                // Chargen & Arbeitsschritte ein-/ausblenden
   TESTVERSION: true,             // zeigt in der Verwaltung den Knopf „Testdaten löschen“
   LOGIN_DOMAIN: 'qm.wildbraeu.de', // nur intern: Kürzel "FF" wird zu ff@qm.wildbraeu.de
 };
 /* Bei jeder neuen Version hochzählen und kurz beschreiben, was neu ist. */
-const APP_VERSION = '3.1.0';
+const APP_VERSION = '3.2.0';
 const NEU = {
+  '3.2.0': ['Einfachere Ansicht: Aufgaben, Prüfungen und Übersicht. Chargen kommen in einer späteren Ausbaustufe.'],
   '3.1.0': ['Verständlichere Begriffe: Arbeitsschritte (Sud anlegen, Umlagern …), Stationstyp, Chargentyp, Übersicht.',
             'Verwaltung: Stations- und Chargentypen liegen jetzt unter „Erweitert“.',
             'Testversion: Admin kann alle Testdaten mit einem Knopf löschen, die Einrichtung bleibt.'],
@@ -690,7 +692,7 @@ function stationenListe(bid){
   if (!st.length) return '';
   return `<div class="sec-t">Stationen <small>${st.length}</small></div><div class="card">${st.map(s => {
     const k = s.art_id ? inhalt(s.id)[0] : null;
-    const info = s.art_id ? (k ? esc(knotenName(k)) : 'leer') : `${cpsVon(s.id).length} Prüfungen`;
+    const info = CFG.CHARGEN && s.art_id ? (k ? esc(knotenName(k)) : 'leer') : `${cpsVon(s.id).length} Prüfungen`;
     return `<button class="lrow" data-a="ziel" data-st="${esc(s.id)}" data-cid=""><span><span class="n">${esc(s.name)}</span><br><span class="sub">${bid ? '' : esc(bereichName(s.bereich_id)) + ' · '}${info}</span></span><span class="sub">›</span></button>`;
   }).join('')}</div>`;
 }
@@ -802,13 +804,13 @@ function vVerw(){
     ${t('stationen', aktiv(S.stationen).length, 'Orte mit QR-Code')}
     ${t('pruefungen', aktiv(S.checkpunkte).length, 'Werte, Grenzen, Zeiten')}
     ${t('mitarbeiter', am.length, 'Kürzel, PIN, Rolle')}
-    ${t('arten', aktiv(S.arten).filter(a => a.klasse === 'ereignis').length, 'Sud anlegen, Umlagern, Abfüllen …')}
+    ${CFG.CHARGEN ? t('arten', aktiv(S.arten).filter(a => a.klasse === 'ereignis').length, 'Sud anlegen, Umlagern, Abfüllen …') : ''}
   </div>
   <button class="btn ghost" style="width:100%;margin-top:12px" data-a="qr-alle">Alle QR-Codes drucken</button>
   <p class="hint" style="margin-top:12px">Reihenfolge: Bereich anlegen → Station im Bereich → Prüfungen an der Station → QR-Code drucken und an die Station kleben.</p>
-  <div class="sec-t">Erweitert</div>
-  <div class="card"><button class="lrow" data-a="liste" data-k="typen"><span><span class="n">Stations- und Chargentypen</span><br><span class="sub">Tank, Sudhaus, Abfülllinie · Sud, Tankinhalt, Abfüllung mit Nummernmuster</span></span><span class="sub">›</span></button></div>
-  ${CFG.TESTVERSION ? `<div class="sec-t">Testversion</div><div class="card"><p class="sub" style="margin:0 0 10px">Löscht alle Einträge, Chargen, Abweichungen und Produktionstage. Bereiche, Stationen, Prüfungen, Arbeitsschritte und Mitarbeiter bleiben.</p><button class="btn ghost" style="width:100%;color:var(--alarm);border-color:var(--alarm)" data-a="reset">Testdaten löschen</button></div>` : ''}`;
+  ${CFG.CHARGEN ? `<div class="sec-t">Erweitert</div>
+  <div class="card"><button class="lrow" data-a="liste" data-k="typen"><span><span class="n">Stations- und Chargentypen</span><br><span class="sub">Tank, Sudhaus, Abfülllinie · Sud, Tankinhalt, Abfüllung mit Nummernmuster</span></span><span class="sub">›</span></button></div>` : ''}
+  ${CFG.TESTVERSION ? `<div class="sec-t">Testversion</div><div class="card"><p class="sub" style="margin:0 0 10px">Löscht alle Einträge, Abweichungen und Produktionstage. Bereiche, Stationen, Prüfungen und Mitarbeiter bleiben.</p><button class="btn ghost" style="width:100%;color:var(--alarm);border-color:var(--alarm)" data-a="reset">Testdaten löschen</button></div>` : ''}`;
 }
 function vListe(){
   const k = S.liste, L = LISTEN[k]; let rows = '', extra = '';
@@ -848,7 +850,7 @@ function vForm(){
     <div class="f2"><label>Bereich<select name="bereich_id">${aktiv(S.bereiche).map(b => opt(b.id, b.name, s.bereich_id === b.id)).join('')}</select></label>
     <label>Reihenfolge<input name="sort" inputmode="numeric" value="${esc(s.sort)}"></label></div>
     <label>Beschreibung<textarea name="beschreibung" rows="2" placeholder="Wo steht sie, was ist zu beachten?">${esc(s.beschreibung)}</textarea></label>
-    <div class="f2"><label>Stationstyp<select name="art_id">${opt('', 'keine (nur Prüfungen)', !s.art_id)}${artenK('ort').map(a => opt(a.id, a.name, s.art_id === a.id)).join('')}</select></label>
+    <div class="f2" ${CFG.CHARGEN ? '' : 'hidden'}><label>Stationstyp<select name="art_id">${opt('', 'keine (nur Prüfungen)', !s.art_id)}${artenK('ort').map(a => opt(a.id, a.name, s.art_id === a.id)).join('')}</select></label>
     <label>Kürzel für Chargennummern<input name="kurz" value="${esc(s.kurz)}" placeholder="z. B. ZKT3" maxlength="12"></label></div>
     <label class="cb"><input type="checkbox" name="aktiv" ${s.aktiv !== false ? 'checked' : ''}> aktiv</label></fieldset>
     <div class="savebar"><button class="btn grow">${id ? 'Speichern' : 'Station anlegen'}</button>${id ? `<button type="button" class="btn ghost" data-a="qr" data-id="${esc(id)}">QR-Code</button>` : ''}</div></form>
@@ -1082,7 +1084,7 @@ async function korbUpdate(table, id, patch){
 
 /* ---------- Ort: Inhalt und Abläufe ---------- */
 function ortKopf(s){
-  if (!s.art_id) return '';
+  if (!CFG.CHARGEN || !s.art_id) return '';
   const inh = inhalt(s.id);
   const abl = artenK('ereignis').filter(a => a.status === 'frei' && (a.ortsarten || []).includes(s.art_id));
   return `<div class="card ortk"><div class="sub" style="font-weight:600">${esc(artVon(s.art_id)?.name || 'Ort')} · jetzt hier</div>
@@ -1315,7 +1317,7 @@ function artAusForm(f){
 /* ---------- Rendern & Navigation ---------- */
 function nav(){
   const items = [['aufgaben', 'Aufgaben'], ['scan', 'Scannen']];
-  if (kann('chef')) items.push(['lage', 'Übersicht'], ['chargen', 'Chargen']);
+  if (kann('chef')) items.push(['lage', 'Übersicht']); if (kann('chef') && CFG.CHARGEN) items.push(['chargen', 'Chargen']);
   if (kann('admin')) items.push(['verw', 'Verwaltung']);
   const cur = {station:'aufgaben', liste:'verw', form:'verw', akte:kann('chef') ? 'chargen' : 'aufgaben'}[S.view] || S.view;
   const offen = S.abw.filter(a => a.status === 'offen').length;
@@ -1324,7 +1326,7 @@ function nav(){
 }
 function render(){
   if (S.view !== 'scan') scanStop();
-  if ((['lage', 'chargen'].includes(S.view) && !kann('chef')) || (['verw', 'liste', 'form'].includes(S.view) && !kann('admin'))) S.view = 'aufgaben';
+  if ((!CFG.CHARGEN && ['chargen', 'akte'].includes(S.view)) || (['lage', 'chargen'].includes(S.view) && !kann('chef')) || (['verw', 'liste', 'form'].includes(S.view) && !kann('admin'))) S.view = 'aufgaben';
   const V = {aufgaben:vAufgaben, station:vStation, scan:vScan, lage:vLage, chargen:vChargen, akte:vAkte, verw:vVerw, liste:vListe, form:vForm}[S.view] || vAufgaben;
   app.innerHTML = V();
   nav(); fotosLaden();
